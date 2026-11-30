@@ -10,11 +10,15 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes import router as api_router
+from app.application.lexicon_resolver import LexiconResolver
 from app.application.pii_sanitizer import PIISanitizer
 from app.application.triage_service import TicketTriageService
 from app.core.config import Settings, get_settings
 from app.domain.security_guard import SecurityGuard
-from app.infrastructure.kb_loader import load_markdown_knowledge_base
+from app.infrastructure.kb_loader import (
+    load_canonical_escalation_groups,
+    load_markdown_knowledge_base,
+)
 from app.infrastructure.ollama_adapter import OllamaTriageAdapter
 from app.infrastructure.vector_store import LocalRAGVectorStore
 
@@ -24,14 +28,17 @@ logger = logging.getLogger(__name__)
 def _wire_dependencies(app: FastAPI, settings: Settings) -> None:
     """Instantiate Clean Architecture adapters and wire them into app.state."""
     sanitizer = PIISanitizer()
+    lexicon_resolver = LexiconResolver(settings.knowledge_base_dir / "lexicon.json")
+    canonical_groups = load_canonical_escalation_groups(settings.knowledge_base_dir)
     security_guard = SecurityGuard()
     vector_store = LocalRAGVectorStore(persist_dir=settings.chroma_persist_dir)
 
     documents = load_markdown_knowledge_base(settings.knowledge_base_dir)
     indexed = vector_store.index_documents(documents)
     logger.info(
-        "Loaded %d ITSM knowledge base runbook(s) into %s from %s",
+        "Loaded %d ITSM runbook(s) and %d lexicon term(s) into %s from %s",
         indexed,
+        lexicon_resolver.term_count,
         vector_store.backend_name,
         settings.knowledge_base_dir,
     )
@@ -45,14 +52,18 @@ def _wire_dependencies(app: FastAPI, settings: Settings) -> None:
 
     triage_service = TicketTriageService(
         sanitizer=sanitizer,
+        lexicon_resolver=lexicon_resolver,
         security_guard=security_guard,
         knowledge_base=vector_store,
         llm_analyzer=llm_adapter,
+        canonical_groups=canonical_groups,
         rag_top_k=settings.rag_top_k,
     )
 
     app.state.settings = settings
     app.state.sanitizer = sanitizer
+    app.state.lexicon_resolver = lexicon_resolver
+    app.state.canonical_groups = canonical_groups
     app.state.security_guard = security_guard
     app.state.vector_store = vector_store
     app.state.llm_adapter = llm_adapter
@@ -73,7 +84,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         version=resolved_settings.app_version,
         description=(
             "GDPR-compliant ITSM AI Ticket Triage & Cybersecurity Guard "
-            "with local RAG runbook retrieval, Ollama LLM integration, and read-only PowerShell verification."
+            "with business lexicon decoding, local RAG decision trees, Ollama LLM integration, "
+            "and strictly read-only PowerShell verification."
         ),
         lifespan=lifespan,
     )

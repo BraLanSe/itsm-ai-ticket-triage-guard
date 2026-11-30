@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Protocol
 
 from app.domain.models import (
+    DetectedAcronym,
     KnowledgeDocument,
     LLMAnalysisDraft,
     RetrievedRunbook,
@@ -40,7 +41,7 @@ class KnowledgeBasePort(Protocol):
 
 
 class LLMAnalyzerPort(Protocol):
-    """Port for local LLM ticket analysis (Ollama or deterministic fallback)."""
+    """Port for local LLM ticket analysis (Ollama or deterministic decision-tree fallback)."""
 
     async def is_available(self) -> bool:
         """Check whether the local Ollama daemon is reachable."""
@@ -51,6 +52,7 @@ class LLMAnalyzerPort(Protocol):
         sanitized: SanitizationResult,
         security: SecurityAssessment,
         runbooks: list[RetrievedRunbook],
+        acronyms: list[DetectedAcronym],
     ) -> LLMAnalysisDraft:
-        """Generate a structured ITIL triage draft from sanitized data only."""
+        """Generate a structured ITIL triage draft from sanitized data and decoded lexicon terms."""
         ...

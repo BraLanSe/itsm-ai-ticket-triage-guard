@@ -71,6 +71,9 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Run NDA/GDPR knowledge base confidentiality audit
+        run: python3 scripts/ingest_kb.py --verify-clean
+
       - name: Verify diagnostic scripts contain zero destructive cmdlets
         run: |
           python3 - <<'PY'

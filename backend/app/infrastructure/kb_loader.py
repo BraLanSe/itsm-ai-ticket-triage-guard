@@ -1,7 +1,8 @@
-"""Markdown ITSM runbook loader with lightweight frontmatter parsing."""
+"""Markdown ITSM runbook & canonical escalation group loader."""
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from app.domain.models import KnowledgeDocument, PriorityLevel
@@ -31,12 +32,29 @@ def _parse_frontmatter(raw_text: str) -> tuple[dict[str, str], str]:
     return meta, body
 
 
+def load_canonical_escalation_groups(directory: Path) -> dict[str, str]:
+    """Load lowercase->canonical escalation group map to enforce strict ServiceNow casing."""
+    groups_file = directory / "escalation_groups.json"
+    if not groups_file.exists():
+        return {}
+    raw = json.loads(groups_file.read_text(encoding="utf-8"))
+    if not isinstance(raw, list):
+        return {}
+    return {
+        str(item["group_code"]).strip().lower(): str(item["group_code"]).strip()
+        for item in raw
+        if isinstance(item, dict) and item.get("group_code")
+    }
+
+
 def load_markdown_knowledge_base(directory: Path) -> list[KnowledgeDocument]:
-    """Load all .md ITSM runbooks from the target knowledge base directory."""
+    """Load all .md ITSM decision-tree runbooks from the target knowledge base directory."""
     if not directory.exists() or not directory.is_dir():
         return []
 
+    canonical_groups = load_canonical_escalation_groups(directory)
     documents: list[KnowledgeDocument] = []
+
     for md_file in sorted(directory.glob("*.md")):
         raw = md_file.read_text(encoding="utf-8")
         meta, body = _parse_frontmatter(raw)
@@ -49,13 +67,24 @@ def load_markdown_knowledge_base(directory: Path) -> list[KnowledgeDocument]:
         raw_tags = meta.get("tags", "")
         tags = [t.strip() for t in raw_tags.strip("[]").split(",") if t.strip()]
 
+        raw_prereqs = meta.get("escalation_prerequisites", "")
+        prerequisites = [p.strip() for p in raw_prereqs.split(";") if p.strip()]
+
+        raw_group = meta.get("escalation_group", "euc-servicedesk-n1").strip()
+        normalized_group = canonical_groups.get(raw_group.lower(), raw_group.lower())
+
+        doc_id = meta.get("id", md_file.stem)
         documents.append(
             KnowledgeDocument(
-                doc_id=meta.get("id", md_file.stem),
+                doc_id=doc_id,
+                kb_reference=meta.get("kb_reference", doc_id),
                 title=meta.get("title", md_file.stem.replace("_", " ").title()),
+                domain=meta.get("domain", "Support IT N1"),
                 category=meta.get("category", "General IT Support"),
                 default_priority=priority,
-                escalation_group=meta.get("escalation_group", "Service Desk L1"),
+                ci_to_use=meta.get("ci_to_use", "Device ID du poste"),
+                escalation_group=normalized_group,
+                escalation_prerequisites=prerequisites,
                 script_reference=meta.get("script_reference") or None,
                 tags=tags,
                 content=body,

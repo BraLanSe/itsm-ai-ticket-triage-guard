@@ -30,6 +30,12 @@ export interface SanitizationResult {
   gdpr_compliant: boolean;
 }
 
+export interface DetectedAcronym {
+  acronym: string;
+  term: string;
+  definition: string;
+}
+
 export interface SecurityIndicator {
   rule_id: string;
   category: string;
@@ -50,8 +56,11 @@ export interface SecurityAssessment {
 
 export interface RetrievedRunbook {
   doc_id: string;
+  kb_reference: string;
   title: string;
+  domain: string;
   category: string;
+  ci_to_use: string;
   escalation_group: string;
   similarity_score: number;
   script_reference: string | null;
@@ -76,17 +85,22 @@ export interface PowerShellCommand {
 export interface TriageResult {
   ticket_id: string;
   processed_at: string;
+  kb_reference: string;
+  acronyms_detected: DetectedAcronym[];
+  ci_to_use: string;
+  escalation_group: string;
+  escalation_prerequisites: string[];
+  n1_troubleshooting_steps: DiagnosticStep[];
+  security_risk_alert: SecurityAssessment;
+  powershell_verification_cmd: PowerShellCommand | null;
+  powershell_commands: PowerShellCommand[];
+  blocked_unsafe_commands: string[];
   sanitization: SanitizationResult;
-  security_assessment: SecurityAssessment;
   itil_category: string;
   itil_subcategory: string;
   priority: PriorityLevel;
   sla_target: string;
-  escalation_group: string;
   executive_summary: string;
-  diagnostic_checklist: DiagnosticStep[];
-  powershell_commands: PowerShellCommand[];
-  blocked_unsafe_commands: string[];
   matched_runbooks: RetrievedRunbook[];
   inference_mode: InferenceMode;
   model_used: string;
@@ -108,4 +122,5 @@ export interface HealthStatus {
   ollama_model: string;
   vector_store_backend: string;
   knowledge_base_documents: number;
+  lexicon_terms: number;
 }

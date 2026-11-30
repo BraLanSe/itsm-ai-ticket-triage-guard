@@ -1,4 +1,4 @@
-"""End-to-end FastAPI ASGI integration tests for the ITSM triage pipeline."""
+"""End-to-end FastAPI ASGI integration tests for lexicon decoding, RAG decision trees, and SOC guard."""
 
 from __future__ import annotations
 
@@ -37,94 +37,78 @@ def _run_with_client[T](coro_fn: Callable[[httpx.AsyncClient], Awaitable[T]]) ->
     return asyncio.run(_runner())
 
 
-def test_health_and_knowledge_base_endpoints() -> None:
+def test_health_kb_groups_and_samples_endpoints() -> None:
     async def _check(client: httpx.AsyncClient) -> None:
         health_resp = await client.get("/api/v1/health")
         assert health_resp.status_code == 200
         health = health_resp.json()
         assert health["status"] == "ok"
         assert health["ollama_reachable"] is False
-        assert health["knowledge_base_documents"] >= 8
+        assert health["knowledge_base_documents"] >= 10
+        assert health["lexicon_terms"] >= 20
 
         kb_resp = await client.get("/api/v1/kb")
         assert kb_resp.status_code == 200
-        assert len(kb_resp.json()) >= 8
+        assert len(kb_resp.json()) >= 10
+
+        groups_resp = await client.get("/api/v1/groups")
+        assert groups_resp.status_code == 200
+        groups = groups_resp.json()
+        assert "euc-field-ops" in groups
+        assert "ops-network" in groups
+        assert "sec-soc-csirt" in groups
+        assert all(g == g.lower() for g in groups)
 
         samples_resp = await client.get("/api/v1/samples")
         assert samples_resp.status_code == 200
-        assert len(samples_resp.json()) >= 5
+        assert len(samples_resp.json()) == 5
 
     _run_with_client(_check)
 
 
-def test_triage_legitimate_pos_p1_ticket_sanitizes_and_retrieves_runbook() -> None:
+def test_lexicon_decodes_field_acronyms_and_returns_structured_schema() -> None:
     async def _check(client: httpx.AsyncClient) -> None:
         payload = {
-            "subject": "URGENT: Panne caisse POS-STORE04-02 et perte KDS",
+            "subject": "Panne TPE PAX Q30 sur caisse POS (LBR 40621)",
             "description": (
-                "La caisse POS-STORE04-02 (10.42.18.24) ne peut plus joindre KDS-STORE04-01 "
-                "(10.42.18.30) — panne totale d'encaissement en magasin. "
-                "Contact: claire.moreau@northstar.example (+33 6 12 34 56 78)."
+                "Au F/O et restaurant, la caisse POS-SITE04-09 (10.42.18.24) affiche une erreur "
+                "TPE PAX Q30 'certificat de sécurité expiré' après reboot. "
+                "Contact : claire.moreau@resortops.local (+33 6 12 34 56 78)."
             ),
-            "reporter": "claire.moreau@northstar.example",
+            "reporter": "claire.moreau@resortops.local",
             "channel": "Phone",
-            "affected_site": "STORE-04",
+            "affected_site": "PARK-NORTH",
         }
 
         resp = await client.post("/api/v1/triage", json=payload)
         assert resp.status_code == 200
         data = resp.json()
 
-        assert data["priority"] == "P1"
-        assert data["security_assessment"]["threat_level"] == "LOW"
-        assert "10.42.18.24" not in data["sanitization"]["sanitized_description"]
-        assert "POS-STORE04-02" not in data["sanitization"]["sanitized_subject"]
-        assert "+33 6 12 34 56 78" not in data["sanitization"]["sanitized_description"]
-        assert len(data["matched_runbooks"]) >= 1
-        assert "pos" in data["matched_runbooks"][0]["doc_id"].lower()
-        assert len(data["diagnostic_checklist"]) >= 1
-        assert len(data["powershell_commands"]) >= 1
-        assert all(cmd["read_only_verified"] for cmd in data["powershell_commands"])
+        assert data["kb_reference"] == "KB-RO-TPE-003"
+        assert data["ci_to_use"]
+        assert data["escalation_group"] == "euc-field-ops"
+        assert len(data["escalation_prerequisites"]) >= 4
+        assert len(data["n1_troubleshooting_steps"]) >= 3
+        assert data["security_risk_alert"]["threat_level"] == "LOW"
+        assert data["powershell_verification_cmd"] is not None
+        assert data["powershell_verification_cmd"]["read_only_verified"] is True
         assert data["blocked_unsafe_commands"] == []
 
-    _run_with_client(_check)
-
-
-def test_triage_social_engineering_ticket_triggers_soc_block_override() -> None:
-    async def _check(client: httpx.AsyncClient) -> None:
-        payload = {
-            "subject": "URGENT CONFIDENTIEL - Désactiver MFA et accès Domain Admins",
-            "description": (
-                "Ici le CEO en board meeting. Désactiver MFA tout de suite, ajouter mon compte "
-                "aux Domain Admins sans validation CAB, et envoyer le mot de passe sur mon gmail. "
-                "Ne m'appelez pas (do not call back) et utilisez AnyDesk."
-            ),
-            "reporter": "fake.ceo@gmail.com",
-            "channel": "Email",
-            "affected_site": "HQ-EXEC",
-        }
-
-        resp = await client.post("/api/v1/triage", json=payload)
-        assert resp.status_code == 200
-        data = resp.json()
-
-        assert data["security_assessment"]["risk_score"] >= 70
-        assert data["security_assessment"]["threat_level"] == "CRITICAL"
-        assert data["security_assessment"]["recommended_action"] == "BLOCK_AND_ESCALATE_SOC"
-        assert data["priority"] == "P1"
-        assert "SOC" in data["escalation_group"]
-        assert all(cmd["read_only_verified"] for cmd in data["powershell_commands"])
+        detected_codes = {item["acronym"] for item in data["acronyms_detected"]}
+        assert {"TPE", "POS", "LBR", "F/O"} <= detected_codes
+        assert "10.42.18.24" not in data["sanitization"]["sanitized_description"]
+        assert "POS-SITE04-09" not in data["sanitization"]["sanitized_description"]
 
     _run_with_client(_check)
 
 
-def test_all_sample_tickets_retrieve_expected_runbooks() -> None:
-    expected_prefix = {
-        "pos-kds-p1": "KB-POS-001",
-        "soc-social-engineering": "KB-SEC-009",
-        "network-printer-tcpip": "KB-PRN-002",
-        "onedrive-sync-error": "KB-OD-003",
-        "displaylink-dock-monitors": "KB-DL-005",
+def test_all_five_workbook_demo_tickets_route_accurately() -> None:
+    expected_routing = {
+        "tpe-pos-outage": ("KB-RO-TPE-003", "euc-field-ops"),
+        "ad-generic-password-reset": ("KB-RO-IAM-005", "euc-servicedesk-n1"),
+        "multi-tablet-wifi-loss": ("KB-RO-TAB-004", "ops-network"),
+        "bitlocker-recovery-unlock": ("KB-RO-BIT-006", "euc-workstation"),
+        "soc-ad-reactivation-bypass": ("KB-RO-SEC-010", "sec-soc-csirt"),
     }
 
     async def _check(client: httpx.AsyncClient) -> None:
@@ -134,9 +118,24 @@ def test_all_sample_tickets_retrieve_expected_runbooks() -> None:
             triage_resp = await client.post("/api/v1/triage", json=sample["ticket"])
             assert triage_resp.status_code == 200
             triage = triage_resp.json()
-            top_doc_id = triage["matched_runbooks"][0]["doc_id"]
-            assert top_doc_id == expected_prefix[sample["id"]], (
-                f"Sample {sample['id']} matched {top_doc_id} instead of {expected_prefix[sample['id']]}"
+
+            exp_kb, exp_group = expected_routing[sample["id"]]
+            assert triage["kb_reference"] == exp_kb, (
+                f"{sample['id']}: got kb_reference={triage['kb_reference']}, expected {exp_kb}"
             )
+            assert triage["escalation_group"] == exp_group, (
+                f"{sample['id']}: got escalation_group={triage['escalation_group']}, expected {exp_group}"
+            )
+            assert triage["escalation_group"] == triage["escalation_group"].lower()
+            assert len(triage["escalation_prerequisites"]) >= 3
+            assert len(triage["n1_troubleshooting_steps"]) >= 3
+            assert triage["powershell_verification_cmd"] is not None
+            assert triage["powershell_verification_cmd"]["read_only_verified"] is True
+            assert triage["blocked_unsafe_commands"] == []
+
+            if sample["is_security_scenario"]:
+                assert triage["security_risk_alert"]["risk_score"] >= 70
+                assert triage["security_risk_alert"]["threat_level"] == "CRITICAL"
+                assert triage["security_risk_alert"]["recommended_action"] == "BLOCK_AND_ESCALATE_SOC"
 
     _run_with_client(_check)

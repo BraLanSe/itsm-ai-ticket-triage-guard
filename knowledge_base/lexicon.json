@@ -1,0 +1,122 @@
+{
+  "LBR": {
+    "term": "LBR (Logical Balance Register)",
+    "definition": "Code financier attribué à chaque point de vente (restaurant, boutique, kiosque) utilisé avec le numéro de caisse/terminal pour former le CI matériel POS (ex. LBR 40621 + Terminal 5009 ; si introuvable : 000000-POS)."
+  },
+  "TFD": {
+    "term": "TFD (Terminal Front Desk / Poste Limité)",
+    "definition": "Terminal Front Desk en réception hôtel (contexte impression/encodage GuestPass & PMS) ou poste Windows à périmètre applicatif restreint."
+  },
+  "POS": {
+    "term": "POS (Point of Sale)",
+    "definition": "Terminal de point de vente / caisse enregistreuse (ex. Toshiba TX810) ou tablette d'encaissement exploitant l'application Revelation POS."
+  },
+  "TPV": {
+    "term": "TPV (Terminal de Point de Vente)",
+    "definition": "Synonyme français de POS. 'TPV de garde' désigne l'astreinte support POS à déclencher en cas d'impact business majeur sur les paiements ou l'encaissement."
+  },
+  "TPE": {
+    "term": "TPE (Terminal de Paiement Électronique)",
+    "definition": "Lecteur de paiement carte bancaire et GuestPass : PAX Q30 (filaire sur POS), PAX A920 (Wi-Fi appairé sur tablette) ou PAX A35 (intégré aux bornes Kiosk UX12)."
+  },
+  "NOD": {
+    "term": "NOD (Node / Identifiant Matériel Billetterie)",
+    "definition": "Identifiant matériel unique d'un poste billetterie ou d'un portillon d'accès parc (ex. NOD2131), utilisé obligatoirement comme Configuration Item (CI) pour tout incident hardware Ticketing."
+  },
+  "CI": {
+    "term": "CI (Configuration Item)",
+    "definition": "Élément de configuration CMDB à renseigner impérativement dans le ticket ITSM en environnement Production (ex. Device ID, LBR+caisse+élément, N° NOD, ou nom d'application ParkOps)."
+  },
+  "F/O": {
+    "term": "F/O (Front Office)",
+    "definition": "Réception / comptoir d'accueil des hôtels (impression unitaire des cartes GuestPass et encodage clés de chambre)."
+  },
+  "R/C": {
+    "term": "R/C (Rooms Control)",
+    "definition": "Cellule hôtelière chargée de la production en masse (batch) des cartes GuestPass sur bancs d'imprimantes dédiés."
+  },
+  "MSR": {
+    "term": "MSR (Magnetic Stripe Reader)",
+    "definition": "Lecteur de piste magnétique connecté au POS pour l'identification par badge employé (sans mot de passe)."
+  },
+  "CNC": {
+    "term": "CNC (Codes Non Cash)",
+    "definition": "Codes coupons et moyens de paiement dématérialisés saisis sur les terminaux POS (ou utilisés en contournement d'encaissement non clôturé)."
+  },
+  "ITOC": {
+    "term": "ITOC (IT Operations Center)",
+    "definition": "Centre d'exploitation Datacenter 24h/24 et 7j/7 (groupe ops-datacenter-itoc) gérant les incidents majeurs, les interfaces critiques et les escalades hors heures ouvrées."
+  },
+  "DCT": {
+    "term": "DCT (Data Center Team)",
+    "definition": "Équipe d'exploitation Datacenter (ops-datacenter-itoc) pilotant les relances d'interfaces PMS/paiement et les escalades opérateurs Wi-Fi."
+  },
+  "IG": {
+    "term": "IG (Incident Général)",
+    "definition": "Incident multi-utilisateurs en cours sans alerte Datacenter (DTC) active à ce stade."
+  },
+  "IM": {
+    "term": "IM (Incident Majeur)",
+    "definition": "Incident critique multi-utilisateurs ou perte d'activité avec alerte active au Datacenter / coordination Service Desk (SDC)."
+  },
+  "SDC": {
+    "term": "SDC (Service Desk Coordinators)",
+    "definition": "Coordinateurs du Service Desk à alerter immédiatement lors d'incidents multi-utilisateurs ou de pannes généralisées POS/tablettes/paiements."
+  },
+  "SCO": {
+    "term": "SCO (Supply Chain Optimization)",
+    "definition": "Équipe support métier gérant le paramétrage des touches articles/promos POS, les écrans grisés et le support N1 des outils Supply Chain."
+  },
+  "Device ID": {
+    "term": "Device ID (Identifiant d'appareil)",
+    "definition": "Identifiant unique sur étiquette bleue apposée sur l'unité centrale du PC (jamais l'écran), le POS ou l'imprimante. Sert de CI pour les incidents bureautiques et matériels."
+  },
+  "LANA": {
+    "term": "Menu LANA (L.A.N Applications)",
+    "definition": "Lanceur centralisé d'applications métier sur les postes Windows bureautiques (blocage connu sur 'appnet' résolu via TSK - REPAIR LANA)."
+  },
+  "MBAM": {
+    "term": "MBAM (BitLocker Administration & Monitoring)",
+    "definition": "Console sécurisée de récupération des clés BitLocker (48 chiffres) à partir des 8 premiers caractères du Recovery Key ID après vérification stricte d'identité."
+  },
+  "MyID": {
+    "term": "MyID (Self-Service Identity Portal)",
+    "definition": "Portail d'inscription et de réinitialisation de mot de passe self-service pour les comptes nominatifs (non applicable aux comptes AD génériques)."
+  },
+  "MFA": {
+    "term": "MFA (Multi-Factor Authentication)",
+    "definition": "Authentification multifacteur obligatoire hors réseau interne (application Authenticator / Push / OTP 6 chiffres / SMS)."
+  },
+  "GuestPass": {
+    "term": "GuestPass (Carte Multi-Services Visiteur)",
+    "definition": "Carte visiteur combinant billets d'entrée parc (Ticketing), paiements repas (POS), charges hôtel (PMS) et clé de chambre (encodeur hôtel)."
+  },
+  "Kiosk UX12": {
+    "term": "Kiosk UX12 (Borne de Commande)",
+    "definition": "Borne tactile double écran équipée d'un TPE fixe PAX A35 et identifiée par le code générique LBR + 0X (numéro de borne)."
+  },
+  "PMS": {
+    "term": "PMS (Property Management System)",
+    "definition": "Système central de gestion hôtelière OPERA Cloud (navigateur Chrome obligatoire, authentification MyID)."
+  },
+  "DPA": {
+    "term": "DPA (FastLane Access / Coupe-File)",
+    "definition": "Service payant d'accès prioritaire aux attractions (vente sur tablette, validation sur mobile et bornes d'entrée)."
+  },
+  "CUA": {
+    "term": "CUA (Central User Administration SAP)",
+    "definition": "Console SAP centrale permettant le déverrouillage et la réinitialisation de mot de passe des environnements SAP de production après contrôle d'identité."
+  },
+  "OT": {
+    "term": "OT (Ordre de Travail)",
+    "definition": "Numéro d'ordre de travail / ticket de procédure (ex. justificatif de transaction CB via PaymentPortal)."
+  },
+  "VMB": {
+    "term": "VMB (Video Menu Board)",
+    "definition": "Écrans numériques d'affichage menus et tarifs pilotés par un player informatique dans les points de vente."
+  },
+  "VIP": {
+    "term": "VIP (Appelant Prioritaire)",
+    "definition": "Mention prioritaire prévalant sur toutes les autres règles de routage : résolution au premier appel si possible, sinon escalade immédiate vers euc-vip-support."
+  }
+}

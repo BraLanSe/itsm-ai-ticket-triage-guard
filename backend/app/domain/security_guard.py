@@ -1,4 +1,4 @@
-"""Cybersecurity guardrails: social engineering detection & PowerShell read-only enforcement."""
+"""Cybersecurity guardrails: social engineering / IAM bypass detection & PowerShell read-only policy."""
 
 from __future__ import annotations
 
@@ -23,18 +23,18 @@ class _SecurityRule:
     pattern: re.Pattern[str]
 
 
-# Bilingual (EN/FR) detection rules for social engineering, privilege bypass & phishing.
+# Bilingual (EN/FR) detection rules for social engineering, IAM/AD bypass, BitLocker elicitation & phishing.
 _SECURITY_RULES: tuple[_SecurityRule, ...] = (
     _SecurityRule(
         rule_id="SEC-001",
         category="MFA_BYPASS",
         severity="CRITICAL",
         weight=40,
-        explanation="Request attempts to disable, bypass, or reset MFA/2FA without identity verification.",
+        explanation="Request attempts to disable, bypass, or reset MFA/2FA/Okta Verify without identity verification.",
         pattern=re.compile(
-            r"\b(?:disable|bypass|turn\s+off|skip|remove|reset|d[eé]sactiver|contourner|supprimer)\b"
-            r"[^.\n]{0,40}\b(?:mfa|2fa|multi[-\s]?factor|authenticator|otp|double\s+authentification)\b"
-            r"|\b(?:mfa|2fa|authenticator|otp)\b[^.\n]{0,40}\b(?:disable|bypass|turn\s+off|skip|d[eé]sactiver|contourner)\b",
+            r"\b(?:disable|bypass|turn\s+off|skip|remove|reset|d[eé]sactiver|contourner|supprimer|enlever)\b"
+            r"[^.\n]{0,45}\b(?:mfa|2fa|multi[-\s]?factor|authenticator|okta|otp|double\s+authentification)\b"
+            r"|\b(?:mfa|2fa|authenticator|okta|otp)\b[^.\n]{0,45}\b(?:disable|bypass|turn\s+off|skip|d[eé]sactiver|contourner)\b",
             re.IGNORECASE,
         ),
     ),
@@ -46,8 +46,21 @@ _SECURITY_RULES: tuple[_SecurityRule, ...] = (
         explanation="Unapproved privilege escalation request targeting Domain Admin or local administrator rights.",
         pattern=re.compile(
             r"\b(?:domain\s+admin(?:s)?|enterprise\s+admin|administrateur\s+du\s+domaine|local\s+admin(?:istrator)?|droits?\s+admin(?:istrateur)?|root\s+access)\b"
-            r"[^.\n]{0,60}\b(?:urgent|immediately|imm[eé]diatement|tout\s+de\s+suite|without\s+approval|sans\s+validation|skip|bypass|temporaire|temporary)\b"
-            r"|\b(?:skip|bypass|contourner|ignorer|sans)\b[^.\n]{0,40}\b(?:cab|approval|validation|manager|proc[eé]dure|ticket|iam|rbac)\b",
+            r"[^.\n]{0,65}\b(?:urgent|immediately|imm[eé]diatement|tout\s+de\s+suite|without\s+approval|sans\s+validation|skip|bypass|temporaire|temporary)\b"
+            r"|\b(?:skip|bypass|contourner|ignorer|sans\s+passer\s+par|sans)\b[^.\n]{0,45}\b(?:cab|approval|validation|manager|proc[eé]dure|ticket|iam|rbac|portail|portal|formulaire|badge)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    _SecurityRule(
+        rule_id="SEC-008",
+        category="IAM_PROCEDURE_BYPASS",
+        severity="CRITICAL",
+        weight=36,
+        explanation="Attempt to bypass mandatory IAM/AD reactivation, MyID, or BitLocker identity verification workflow.",
+        pattern=re.compile(
+            r"\b(?:r[eé]activer|reactivate|r[eé]activation|d[eé]bloquer|unlock|remettre\s+actif)\b"
+            r"[^.\n]{0,75}\b(?:sans\s+manager|sans\s+validation|sans\s+portail|sans\s+formulaire|sans\s+v[eé]rification|tout\s+de\s+suite|imm[eé]diatement|urgent|bypass|skip)\b"
+            r"|\b(?:cl[eé]\s+bitlocker|recovery\s+key|48\s+chiffres)\b[^.\n]{0,60}\b(?:envoyer|mail\s+perso|gmail|sans\s+v[eé]rification|pour\s+mon\s+coll[eè]gue|urgent)\b",
             re.IGNORECASE,
         ),
     ),
@@ -56,11 +69,11 @@ _SECURITY_RULES: tuple[_SecurityRule, ...] = (
         category="AUTHORITY_IMPERSONATION",
         severity="HIGH",
         weight=28,
-        explanation="Executive authority pressure or confidentiality coercion commonly used in BEC/pretexting.",
+        explanation="Executive/VIP authority pressure or confidentiality coercion commonly used in pretexting.",
         pattern=re.compile(
-            r"\b(?:ceo|cfo|cto|vp|pdg|directeur\s+g[eé]n[eé]ral|comex|board\s+meeting|comit[eé]\s+de\s+direction)\b"
-            r"[^.\n]{0,80}\b(?:urgent|asap|right\s+now|imm[eé]diatement|confidential|confidentiel|do\s+not\s+call|ne\s+pas\s+appeler|don'?t\s+tell|ne\s+dis\s+rien|fired|sanction)\b"
-            r"|\b(?:do\s+not\s+verify|don'?t\s+call\s+back|ne\s+v[eé]rifiez\s+pas|ne\s+rappelle\s+pas|keep\s+this\s+between\s+us|rester\s+confidentiel)\b",
+            r"\b(?:ceo|cfo|cto|vp|pdg|directeur(?:\s+g[eé]n[eé]ral)?|comex|board\s+meeting|comit[eé]\s+de\s+direction|vip)\b"
+            r"[^.\n]{0,90}\b(?:urgent|asap|right\s+now|imm[eé]diatement|tout\s+de\s+suite|confidential|confidentiel|do\s+not\s+call|ne\s+pas\s+appeler|ne\s+m'?appelez\s+pas|don'?t\s+tell|ne\s+dis\s+rien|fired|sanction|escalade\s+direction)\b"
+            r"|\b(?:do\s+not\s+verify|don'?t\s+call\s+back|ne\s+v[eé]rifiez\s+pas|ne\s+rappelle\s+pas|ne\s+m'?appelez\s+pas|pas\s+le\s+temps\s+pour\s+le\s+rappel|keep\s+this\s+between\s+us|rester\s+confidentiel)\b",
             re.IGNORECASE,
         ),
     ),
@@ -71,9 +84,9 @@ _SECURITY_RULES: tuple[_SecurityRule, ...] = (
         weight=30,
         explanation="Request asks service desk to send credentials or temporary passwords over insecure/external channels.",
         pattern=re.compile(
-            r"\b(?:send|email|text|sms|whatsapp|envoyer|envoie|transmettre)\b"
-            r"[^.\n]{0,45}\b(?:password|mot\s+de\s+passe|credentials|identifiants|recovery\s+code|code\s+de\s+r[eé]cup[eé]ration|token)\b"
-            r"|\b(?:personal\s+email|adresse\s+personnelle|mon\s+gmail|my\s+gmail|my\s+personal\s+phone|t[eé]l[eé]phone\s+personnel)\b",
+            r"\b(?:send|email|text|sms|whatsapp|envoyer|envoie|transmettre|dicter)\b"
+            r"[^.\n]{0,50}\b(?:password|mot\s+de\s+passe|mdp|credentials|identifiants|recovery\s+code|code\s+de\s+r[eé]cup[eé]ration|token|cl[eé]\s+bitlocker)\b"
+            r"|\b(?:personal\s+email|adresse\s+personnelle|mail\s+perso|mon\s+gmail|my\s+gmail|my\s+personal\s+phone|t[eé]l[eé]phone\s+personnel|mon\s+perso)\b",
             re.IGNORECASE,
         ),
     ),
@@ -106,7 +119,7 @@ _SECURITY_RULES: tuple[_SecurityRule, ...] = (
         category="EXTERNAL_CHANNEL_MISMATCH",
         severity="MEDIUM",
         weight=18,
-        explanation="Reporter uses a consumer webmail address while requesting internal corporate IT actions.",
+        explanation="Reporter uses a consumer webmail address while requesting internal corporate IT/IAM actions.",
         pattern=re.compile(
             r"@(?:gmail|yahoo|hotmail|outlook|proton|protonmail|icloud|mail\.ru)\.[a-z]{2,}",
             re.IGNORECASE,
@@ -133,6 +146,7 @@ _ALLOWED_PS_HEAD_COMMANDS: frozenset[str] = frozenset(
         "get-pnpdevice",
         "get-pnpdeviceproperty",
         "get-aduser",
+        "get-adcomputer",
         "get-adgroupmember",
         "get-adprincipalgroupmembership",
         "get-addomaincontroller",
@@ -185,13 +199,13 @@ _FORBIDDEN_PS_PATTERNS: tuple[re.Pattern[str], ...] = (
 class SecurityGuard:
     """Deterministic cybersecurity guardrail for ticket triage and PowerShell validation."""
 
-    def assess_ticket(self, raw_subject: str, raw_description: str, raw_reporter: str) -> SecurityAssessment:
-        """Analyze raw ticket signals for social engineering, phishing, or privilege bypass.
-
-        Note: This runs locally in-process before LLM inference so external webmail domains
-        or phishing URLs can be inspected prior to PII redaction, without ever leaking them
-        to an external service.
-        """
+    def assess_ticket(
+        self,
+        raw_subject: str,
+        raw_description: str,
+        raw_reporter: str,
+    ) -> SecurityAssessment:
+        """Analyze raw ticket signals locally in-process before PII redaction and LLM inference."""
         combined_text = f"{raw_subject}\n{raw_description}"
         indicators: list[SecurityIndicator] = []
         total_score = 0
@@ -200,7 +214,6 @@ class SecurityGuard:
             target = raw_reporter if rule.rule_id == "SEC-007" else combined_text
             match = rule.pattern.search(target)
             if match:
-                # Never echo full sensitive tokens back; keep a safe bounded snippet
                 snippet = match.group(0).strip()
                 if rule.rule_id == "SEC-007":
                     snippet = "[CONSUMER_EMAIL_DOMAIN]"
@@ -218,7 +231,6 @@ class SecurityGuard:
                 )
                 total_score += rule.weight
 
-        # Amplify risk when multiple distinct attack signals co-occur (compound social engineering)
         if len(indicators) >= 2:
             total_score += 12
         if len(indicators) >= 3:
@@ -245,29 +257,29 @@ class SecurityGuard:
             return (
                 "CRITICAL",
                 "BLOCK_AND_ESCALATE_SOC",
-                "High-confidence social engineering or privilege bypass attempt detected. "
-                "DO NOT execute password resets, MFA changes, or group additions. Freeze the request, "
-                "preserve ticket metadata, and escalate immediately to SOC / CSIRT via out-of-band channel.",
+                "Alerte critique d'ingénierie sociale ou de contournement de procédure IAM/AD. "
+                "NE PAS réactiver de compte, ne pas réinitialiser de mot de passe/MFA ni dicter de clé BitLocker. "
+                "Geler la demande, préserver les preuves et escalader immédiatement à sec-soc-csirt.",
             )
         if score >= 40:
             return (
                 "HIGH",
                 "VERIFY_IDENTITY_REQUIRED",
-                "Suspicious security indicators detected. Mandatory out-of-band identity verification "
-                "is required via corporate directory callback and manager approval before taking any action.",
+                "Signaux suspects détectés. Vérification d'identité hors-bande obligatoire via "
+                "l'annuaire interne officiel et validation hiérarchique avant toute action IAM/AD.",
             )
         if score >= 18 or indicators:
             return (
                 "MEDIUM",
                 "VERIFY_IDENTITY_REQUIRED",
-                "Minor security anomaly noted (e.g., external webmail reporter). Confirm requester identity "
-                "against Active Directory and corporate ticketing portal before fulfilling the request.",
+                "Anomalie de sécurité mineure détectée (ex. adresse webmail grand public). "
+                "Confirmer l'identité dans DirectoryPortal et vérifier l'existence d'un ticket officiel avant traitement.",
             )
         return (
             "LOW",
             "ALLOW_STANDARD_TRIAGE",
-            "No social engineering, phishing, or privilege-bypass patterns detected. "
-            "Proceed with standard ITIL L1 troubleshooting workflow.",
+            "Aucun signal d'ingénierie sociale, de phishing ou de contournement IAM/AD détecté. "
+            "Poursuivre l'arbre de diagnostic N1 ITIL standard.",
         )
 
     @staticmethod
@@ -281,7 +293,6 @@ class SecurityGuard:
             if forbidden.search(cleaned):
                 return False
 
-        # Every pipeline segment must start with an allowlisted read-only command
         segments = [seg.strip() for seg in cleaned.split("|")]
         if not segments or any(not seg for seg in segments):
             return False

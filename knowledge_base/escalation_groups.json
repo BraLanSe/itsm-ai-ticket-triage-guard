@@ -1,0 +1,92 @@
+[
+  {
+    "group_code": "euc-field-ops",
+    "display_name": "EUC Field Operations (On-Site Hardware & Wi-Fi Doubt Clearing)",
+    "scope": "Hardware PC/POS/TPE/Tablettes/Imprimantes, Wi-Fi levée de doute sur site, Device ID manquant, poste AD absent du domaine, TPE isolé, imprimante non pingable."
+  },
+  {
+    "group_code": "euc-servicedesk-n1",
+    "display_name": "EUC Service Desk N1/N2 (Workstation Software & Generic AD)",
+    "scope": "Reset mot de passe compte AD générique, poste AD désactivé (1er diagnostic), VPN BIG-IP (1 utilisateur), Office/Outlook, Menu LANA (1 utilisateur), drivers Lenovo, espace disque."
+  },
+  {
+    "group_code": "euc-iam-security",
+    "display_name": "EUC IAM & System Security",
+    "scope": "Réactivation compte AD existant, droits d'accès applicatifs, rôles PMS/Ticketing/POS manquants, erreurs d'accès sur comptes actifs."
+  },
+  {
+    "group_code": "euc-workstation",
+    "display_name": "EUC Workstation Engineering",
+    "scope": "BitLocker sans écran bleu Recovery Key, bascule navigateur Chrome/IE, pilotes d'imprimantes virtuelles et paramétrage poste."
+  },
+  {
+    "group_code": "euc-onsite-support",
+    "display_name": "EUC On-Site Support (Ticketing & Park Displays)",
+    "scope": "Portillons & caisses billetterie (CI = NOD), bornes coupe-file DPA, écrans d'affichage PADS, tablettes/mobiles parc."
+  },
+  {
+    "group_code": "euc-vip-support",
+    "display_name": "EUC VIP Priority Support",
+    "scope": "Règle prioritaire absolue pour tout appelant marqué VIP non résolu au premier appel."
+  },
+  {
+    "group_code": "app-pos-support",
+    "display_name": "App POS Support (Revelation POS & Kiosk Software)",
+    "scope": "Logiciel POS Revelation et Kiosk UX12, lenteurs multi-POS, imprimantes cuisine pingables ou toutes KO, GuestPass KO avec CB OK sur un POS, touches fonction/remise, module Deposit."
+  },
+  {
+    "group_code": "app-monetique-support",
+    "display_name": "App Monétique & Paiements Support",
+    "scope": "Tous les TPE PAX Q30 KO/offline d'un ou plusieurs points de vente, anomalies récurrentes de clôture TPE A920 sur tablettes, anomalies ponctuelles GuestPass."
+  },
+  {
+    "group_code": "app-fulfillment-spid",
+    "display_name": "App GuestPass Fulfillment Support",
+    "scope": "Production unitaire et en masse des cartes GuestPass (heures ouvrées), génération coupons/billets pré-vendus."
+  },
+  {
+    "group_code": "app-hotel-systems",
+    "display_name": "App Hotel Systems (PMS OPERA Cloud & Room Keys)",
+    "scope": "PMS OPERA Cloud, encodeurs de clés hôtel isolés, PDF/TPE manquants dans le PMS, systèmes événements hôtel."
+  },
+  {
+    "group_code": "app-guest-systems",
+    "display_name": "App Guest & Park Operations Systems",
+    "scope": "Gestion centrale des parcs, temps d'attente, affichage dynamique PADS (ping OK), applications FastLane DPA."
+  },
+  {
+    "group_code": "app-ticketing-n2",
+    "display_name": "App Ticketing N2 Support",
+    "scope": "Incidents généraux billetterie / tourniquets en heures ouvrées, Pass Annuel bloqué, péages parking multi-caisses."
+  },
+  {
+    "group_code": "ops-network",
+    "display_name": "Ops Network Infrastructure",
+    "scope": "Plusieurs POS offline dans une zone, perte Wi-Fi sur TOUTES les tablettes d'un point de vente, réseau filaire/switchs, téléphonie IPBX."
+  },
+  {
+    "group_code": "ops-datacenter-itoc",
+    "display_name": "Ops Datacenter & ITOC (24/7 Major Incidents)",
+    "scope": "Incidents majeurs 24/7, VPN BIG-IP multi-utilisateurs, interfaces paiement/clés PMS KO, production de masse GuestPass hors heures ouvrées (P3), serveurs d'impression/fichiers multi-utilisateurs."
+  },
+  {
+    "group_code": "ops-messaging-mcss",
+    "display_name": "Ops Messaging & Directory Services",
+    "scope": "Boîtes aux lettres partagées, listes de distribution, blocage Menu LANA 'appnet' multi-utilisateurs."
+  },
+  {
+    "group_code": "sec-global-auth",
+    "display_name": "Global Authentication & MyID/MFA Security",
+    "scope": "Incidents d'inscription ou d'authentification MyID/MFA non résolus après contrôle DirectoryPortal."
+  },
+  {
+    "group_code": "app-global-iam",
+    "display_name": "Global IAM Directory Sync",
+    "scope": "Mot de passe restant expiré après réinitialisation confirmée dans MyID."
+  },
+  {
+    "group_code": "sec-soc-csirt",
+    "display_name": "SOC / CSIRT Tier-2 (Cybersecurity & Anti-Fraud)",
+    "scope": "Tentatives d'ingénierie sociale, usurpation d'identité, contournement de procédure IAM/AD/MFA/BitLocker, phishing ou outils de prise en main non autorisés."
+  }
+]

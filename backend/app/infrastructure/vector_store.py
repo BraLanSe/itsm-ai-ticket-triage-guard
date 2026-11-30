@@ -67,46 +67,56 @@ _STOPWORDS: frozenset[str] = frozenset(
         "contact",
         "place",
         "urgent",
+        "lexicon",
+        "expansion",
     }
 )
 
-# Bilingual technical synonym expansion to improve French/English recall without external APIs
+# Bilingual technical & field synonym expansion aligned with the ITSM workbook
 _BILINGUAL_SYNONYMS: dict[str, tuple[str, ...]] = {
-    "caisse": ("pos", "terminal", "payment", "checkout", "tpe", "store"),
-    "caisses": ("pos", "terminal", "payment", "checkout", "store"),
-    "encaissement": ("pos", "checkout", "payment", "store"),
-    "magasin": ("store", "pos", "retail"),
-    "tpe": ("pos", "payment", "terminal"),
-    "cuisine": ("kds", "kitchen", "display"),
-    "kds": ("kds", "kitchen", "pos"),
-    "imprimante": ("printer", "spooler", "tcp", "9100", "print"),
-    "impression": ("printer", "spooler", "print", "9100"),
-    "reseau": ("network", "tcp", "ip", "vlan", "dns"),
-    "ecran": ("monitor", "display", "displaylink", "dock"),
-    "ecrans": ("monitor", "display", "displaylink", "dock"),
-    "noirs": ("black", "screen", "displaylink", "monitor"),
-    "station": ("dock", "docking", "displaylink", "usb"),
-    "accueil": ("dock", "docking", "displaylink"),
-    "synchronisation": ("sync", "onedrive", "sharepoint"),
-    "synchronisent": ("sync", "onedrive", "sharepoint"),
-    "acces": ("access", "active", "directory", "ad", "rbac", "group"),
-    "verrouille": ("locked", "lockout", "ad", "password"),
-    "compte": ("account", "ad", "user", "active", "directory"),
+    "caisse": ("pos", "revelation", "terminal", "lbr", "tpv"),
+    "caisses": ("pos", "revelation", "terminal", "lbr", "tpv"),
+    "tpe": ("tpe", "monetique", "pax", "q30", "a920", "paiement", "cb"),
+    "q30": ("tpe", "monetique", "pax", "filaire", "paiement"),
+    "a920": ("tpe", "monetique", "pax", "wifi", "tablette"),
+    "monetique": ("tpe", "paiement", "cb", "pax"),
+    "paiement": ("tpe", "monetique", "cb", "carte"),
+    "kiosk": ("kiosk", "ux12", "borne", "a35", "unserviceable"),
+    "ux12": ("kiosk", "ux12", "borne", "a35"),
+    "borne": ("kiosk", "ux12", "a35"),
+    "tablette": ("tablette", "bluetooth", "wifi", "epson", "socle", "a920"),
+    "tablettes": ("tablette", "wifi", "multi-tablettes", "bluetooth", "epson"),
+    "bluetooth": ("tablette", "bluetooth", "epson", "imprimante", "appairage"),
+    "bitlocker": ("bitlocker", "mbam", "recovery", "key", "chiffrement", "bleu"),
+    "mbam": ("bitlocker", "mbam", "recovery", "key", "48"),
+    "recovery": ("bitlocker", "mbam", "key", "bleu"),
+    "generique": ("generique", "generic", "ad", "active", "directory", "myid", "password"),
+    "reinitialisation": ("reset", "password", "mot", "passe", "myid", "ad"),
+    "myid": ("myid", "iam", "ad", "password", "mfa", "okta"),
+    "vpn": ("vpn", "big-ip", "bigip", "edge", "teletravail"),
+    "big": ("vpn", "big-ip", "bigip", "edge"),
+    "bigip": ("vpn", "big-ip", "edge"),
+    "wifi": ("wifi", "wi-fi", "certificat", "tablette", "reseau"),
+    "opera": ("opera", "pms", "hotel", "cisa", "chrome"),
+    "pms": ("opera", "pms", "hotel"),
+    "guestpass": ("guestpass", "b-macs", "f/o", "r/c", "hotel"),
+    "nod": ("nod", "ticketing", "portillon", "tourniquet"),
+    "lana": ("lana", "appnet", "bureautique", "office"),
+    "displaylink": ("displaylink", "dock", "lenovo", "ecran", "bureautique"),
+    "outlook": ("outlook", "office", "bureautique", "f3", "e5"),
     "phishing": ("social", "engineering", "soc", "security", "mfa"),
     "ingenierie": ("social", "engineering", "soc", "security"),
     "sociale": ("social", "engineering", "soc", "security"),
-    "desactiver": ("disable", "bypass", "mfa", "security"),
-    "certificat": ("certificate", "wifi", "8021x", "eap"),
-    "messagerie": ("outlook", "m365", "ost", "mailbox"),
+    "reactiver": ("reactivation", "ad", "active", "directory", "iam"),
+    "reactivation": ("reactivation", "ad", "active", "directory", "iam"),
 }
 
 
 def _normalize_text(text: str) -> str:
-    # Strip [TOKEN_REDACTED] markers completely before embedding
     cleaned = re.sub(r"\[[A-Z0-9_]+_REDACTED\]", " ", text)
     decomposed = unicodedata.normalize("NFKD", cleaned.lower())
     ascii_text = decomposed.encode("ascii", "ignore").decode("ascii")
-    return re.sub(r"[^a-z0-9\s._-]", " ", ascii_text)
+    return re.sub(r"[^a-z0-9\s._/-]", " ", ascii_text)
 
 
 def compute_local_embedding(text: str, dim: int = EMBEDDING_DIM) -> list[float]:
@@ -149,7 +159,11 @@ def _cosine_similarity(vec_a: list[float], vec_b: list[float]) -> float:
 class LocalRAGVectorStore:
     """ChromaDB-backed local vector store with pure-Python cosine fallback."""
 
-    def __init__(self, persist_dir: str | None = None, collection_name: str = "itsm_runbooks") -> None:
+    def __init__(
+        self,
+        persist_dir: str | None = None,
+        collection_name: str = "itsm_resortops_runbooks",
+    ) -> None:
         self._documents: dict[str, KnowledgeDocument] = {}
         self._memory_vectors: dict[str, list[float]] = {}
         self._collection: Any = None
@@ -193,10 +207,9 @@ class LocalRAGVectorStore:
         raw_texts: list[str] = []
 
         for doc in documents:
-            # Boost title & tags representation for high-precision runbook matching
             tags_str = " ".join(doc.tags)
             searchable = (
-                f"{doc.title}\n{doc.title}\n{doc.category}\n"
+                f"{doc.title}\n{doc.title}\n{doc.domain}\n{doc.category}\n"
                 f"{tags_str}\n{tags_str}\n{tags_str}\n{doc.content}"
             )
             vec = compute_local_embedding(searchable)
@@ -208,8 +221,11 @@ class LocalRAGVectorStore:
             raw_texts.append(doc.content)
             metadatas.append(
                 {
+                    "kb_reference": doc.kb_reference,
                     "title": doc.title,
+                    "domain": doc.domain,
                     "category": doc.category,
+                    "ci_to_use": doc.ci_to_use,
                     "escalation_group": doc.escalation_group,
                     "script_reference": doc.script_reference or "",
                 }
@@ -243,7 +259,6 @@ class LocalRAGVectorStore:
             ids_list = results.get("ids", [[]])[0]
             distances = results.get("distances", [[]])[0]
             for doc_id, dist in zip(ids_list, distances, strict=False):
-                # Chroma cosine distance = 1 - cosine_similarity
                 sim = max(0.0, min(1.0, 1.0 - float(dist)))
                 scored.append((doc_id, sim))
         else:
@@ -263,8 +278,11 @@ class LocalRAGVectorStore:
             retrieved.append(
                 RetrievedRunbook(
                     doc_id=doc.doc_id,
+                    kb_reference=doc.kb_reference,
                     title=doc.title,
+                    domain=doc.domain,
                     category=doc.category,
+                    ci_to_use=doc.ci_to_use,
                     escalation_group=doc.escalation_group,
                     similarity_score=round(sim, 3),
                     script_reference=doc.script_reference,

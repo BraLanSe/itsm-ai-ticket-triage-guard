@@ -15,9 +15,9 @@ import type { HealthStatus, SampleTicket, TicketInput, TriageResult } from "@/li
 const EMPTY_FORM: TicketInput = {
   subject: "",
   description: "",
-  reporter: "analyst.demo@northstar-retail.example",
+  reporter: "staff.member@resortops.local",
   channel: "Portal",
-  affected_site: "HQ-PARIS",
+  affected_site: "PARK-NORTH-OUTLET04",
 };
 
 export default function ConsolePage() {
@@ -100,7 +100,7 @@ export default function ConsolePage() {
         )}
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* Left Column: Ticket Intake & Synthetic Demo Presets */}
+          {/* Left Column: Ticket Intake & Workbook-Aligned Synthetic Scenarios */}
           <div className="lg:col-span-5">
             <TicketComposer
               samples={samples}
@@ -113,21 +113,21 @@ export default function ConsolePage() {
             />
           </div>
 
-          {/* Right Column: SOC Security Score, GDPR Anonymized Text, ITIL Sheet, Checklist & PowerShell */}
+          {/* Right Column: SOC Alert, CI/Escalation/Prerequisites/Lexicon, GDPR Payload, Checklist & PowerShell */}
           <div className="space-y-5 lg:col-span-7">
             {result ? (
               <>
-                <SecurityRiskGauge assessment={result.security_assessment} />
+                <SecurityRiskGauge assessment={result.security_risk_alert} />
                 <ItilResolutionCard result={result} />
-                <SanitizedPayloadPanel sanitization={result.sanitization} />
                 <InteractiveChecklist
                   ticketId={result.ticket_id}
-                  steps={result.diagnostic_checklist}
+                  steps={result.n1_troubleshooting_steps}
                 />
                 <PowerShellPanel
                   commands={result.powershell_commands}
                   blockedCommands={result.blocked_unsafe_commands}
                 />
+                <SanitizedPayloadPanel sanitization={result.sanitization} />
               </>
             ) : (
               <div className="flex min-h-[540px] flex-col items-center justify-center rounded-2xl border border-dashed border-slate-800 bg-[#0f172a]/50 p-10 text-center">
@@ -135,32 +135,33 @@ export default function ConsolePage() {
                   <ShieldCheck className="h-8 w-8" />
                 </div>
                 <h2 className="mt-5 text-lg font-semibold text-slate-100">
-                  Ready for Zero-Trust ITSM Triage
+                  Console ITSM / SOC — Arbres de Décision &amp; Lexique Métier
                 </h2>
                 <p className="mt-2 max-w-md text-xs leading-relaxed text-slate-400">
-                  Select a pre-filled synthetic incident on the left (try the{" "}
-                  <strong className="text-amber-300">POS P1 Outage</strong> or the{" "}
-                  <strong className="text-rose-300">Fake CFO Social Engineering</strong> scenario),
-                  or compose a custom ticket, then click{" "}
-                  <strong className="text-cyan-300">Analyze Ticket &amp; Run Security Guard</strong>.
+                  Sélectionnez l&apos;un des 5 scénarios terrain pré-remplis (ex.{" "}
+                  <strong className="text-amber-300">Panne TPE PAX Q30</strong>,{" "}
+                  <strong className="text-cyan-300">Wi-Fi Multi-Tablettes</strong>,{" "}
+                  <strong className="text-indigo-300">BitLocker MBAM</strong> ou{" "}
+                  <strong className="text-rose-300">Ingénierie Sociale AD</strong>) ou saisissez un
+                  ticket libre pour lancer l&apos;analyse complète.
                 </p>
                 <div className="mt-6 grid w-full max-w-lg grid-cols-1 gap-2.5 text-left text-[11px] sm:grid-cols-3">
                   <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-3">
-                    <p className="font-semibold text-emerald-300">1. PII / GDPR Mask</p>
+                    <p className="font-semibold text-emerald-300">1. Masquage PII + Lexique</p>
                     <p className="mt-1 text-slate-400">
-                      IPs, hostnames, emails, AD users &amp; names masked locally.
+                      Anonymise les PII/IPs et décode LBR, TPE, TFD, NOD, F/O avant RAG.
                     </p>
                   </div>
                   <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-3">
-                    <p className="font-semibold text-rose-300">2. SOC Threat Score</p>
+                    <p className="font-semibold text-amber-300">2. CI &amp; Prérequis</p>
                     <p className="mt-1 text-slate-400">
-                      Flags MFA bypass, executive pretexting &amp; admin escalation.
+                      Extrait le CI CMDB exact, le groupe normalisé et la checklist N1.
                     </p>
                   </div>
                   <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-3">
-                    <p className="font-semibold text-cyan-300">3. RAG + Read-Only PS</p>
+                    <p className="font-semibold text-rose-300">3. Garde-fou SOC &amp; PS7</p>
                     <p className="mt-1 text-slate-400">
-                      Retrieves ITIL runbooks &amp; verified non-destructive PowerShell.
+                      Bloque les contournements IAM/AD et vérifie les commandes lecture seule.
                     </p>
                   </div>
                 </div>

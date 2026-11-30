@@ -1,4 +1,4 @@
-"""Domain models and strict Pydantic v2 contracts for ITSM ticket triage."""
+"""Domain models and strict Pydantic v2 contracts aligned with ITSM decision-tree workflows."""
 
 from __future__ import annotations
 
@@ -36,7 +36,7 @@ class TicketInput(BaseModel):
         description="Full raw ticket text submitted by the user or monitoring system.",
     )
     reporter: str = Field(
-        default="anonymous@corp.example",
+        default="staff.member@resortops.local",
         max_length=160,
         description="Synthetic reporter name or email address.",
     )
@@ -45,9 +45,9 @@ class TicketInput(BaseModel):
         description="Intake channel of the ticket.",
     )
     affected_site: str = Field(
-        default="HQ-North",
+        default="PARK-NORTH-OUTLET04",
         max_length=100,
-        description="Synthetic store, site, or office identifier.",
+        description="Synthetic site, outlet, hotel, or office identifier.",
     )
 
     @field_validator("subject", "description")
@@ -87,6 +87,14 @@ class SanitizationResult(BaseModel):
     gdpr_compliant: bool = True
 
 
+class DetectedAcronym(BaseModel):
+    """Field business acronym decoded from the internal ITSM lexicon before RAG search."""
+
+    acronym: str = Field(..., min_length=2)
+    term: str = Field(..., min_length=2)
+    definition: str = Field(..., min_length=5)
+
+
 class SecurityIndicator(BaseModel):
     """Specific security risk signal identified in the ticket."""
 
@@ -94,6 +102,7 @@ class SecurityIndicator(BaseModel):
     category: Literal[
         "SOCIAL_ENGINEERING",
         "PRIVILEGE_BYPASS",
+        "IAM_PROCEDURE_BYPASS",
         "PHISHING_LINK",
         "MFA_BYPASS",
         "AUTHORITY_IMPERSONATION",
@@ -121,10 +130,14 @@ class KnowledgeDocument(BaseModel):
     """Structured ITSM runbook stored in the local RAG knowledge base."""
 
     doc_id: str
+    kb_reference: str
     title: str
+    domain: str
     category: str
     default_priority: PriorityLevel
+    ci_to_use: str
     escalation_group: str
+    escalation_prerequisites: list[str] = Field(default_factory=list)
     script_reference: str | None = None
     tags: list[str] = Field(default_factory=list)
     content: str
@@ -134,8 +147,11 @@ class RetrievedRunbook(BaseModel):
     """Matched RAG knowledge base document with similarity score."""
 
     doc_id: str
+    kb_reference: str
     title: str
+    domain: str
     category: str
+    ci_to_use: str
     escalation_group: str
     similarity_score: float = Field(..., ge=0.0, le=1.0)
     script_reference: str | None = None
@@ -143,7 +159,7 @@ class RetrievedRunbook(BaseModel):
 
 
 class DiagnosticStep(BaseModel):
-    """Actionable L1/On-Field troubleshooting checklist item."""
+    """Actionable chronological L1/On-Field troubleshooting checklist item."""
 
     step_number: int = Field(..., ge=1)
     title: str = Field(..., min_length=3)
@@ -162,15 +178,18 @@ class PowerShellCommand(BaseModel):
 
 
 class LLMAnalysisDraft(BaseModel):
-    """Structured triage synthesis returned by Ollama or the demo fallback engine."""
+    """Structured triage synthesis returned by Ollama or the RAG decision-tree fallback."""
 
+    kb_reference: str = Field(..., min_length=3)
     itil_category: str = Field(..., min_length=3)
     itil_subcategory: str = Field(..., min_length=2)
     priority: PriorityLevel
     sla_target: str = Field(..., min_length=3)
+    ci_to_use: str = Field(..., min_length=2)
     escalation_group: str = Field(..., min_length=3)
+    escalation_prerequisites: list[str] = Field(default_factory=list)
     executive_summary: str = Field(..., min_length=10)
-    diagnostic_checklist: list[DiagnosticStep] = Field(..., min_length=1)
+    n1_troubleshooting_steps: list[DiagnosticStep] = Field(..., min_length=1)
     powershell_commands: list[PowerShellCommand] = Field(default_factory=list)
     security_notes: str = Field(default="")
     inference_mode: InferenceMode
@@ -178,21 +197,26 @@ class LLMAnalysisDraft(BaseModel):
 
 
 class TriageResult(BaseModel):
-    """Complete structured response returned by the triage pipeline."""
+    """Complete structured response returned by the secure ITSM triage pipeline."""
 
     ticket_id: str
     processed_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    kb_reference: str
+    acronyms_detected: list[DetectedAcronym] = Field(default_factory=list)
+    ci_to_use: str
+    escalation_group: str
+    escalation_prerequisites: list[str] = Field(default_factory=list)
+    n1_troubleshooting_steps: list[DiagnosticStep]
+    security_risk_alert: SecurityAssessment
+    powershell_verification_cmd: PowerShellCommand | None = None
+    powershell_commands: list[PowerShellCommand] = Field(default_factory=list)
+    blocked_unsafe_commands: list[str] = Field(default_factory=list)
     sanitization: SanitizationResult
-    security_assessment: SecurityAssessment
     itil_category: str
     itil_subcategory: str
     priority: PriorityLevel
     sla_target: str
-    escalation_group: str
     executive_summary: str
-    diagnostic_checklist: list[DiagnosticStep]
-    powershell_commands: list[PowerShellCommand]
-    blocked_unsafe_commands: list[str] = Field(default_factory=list)
     matched_runbooks: list[RetrievedRunbook] = Field(default_factory=list)
     inference_mode: InferenceMode
     model_used: str
@@ -218,3 +242,4 @@ class HealthStatus(BaseModel):
     ollama_model: str
     vector_store_backend: str
     knowledge_base_documents: int
+    lexicon_terms: int

@@ -1,4 +1,4 @@
-"""Versioned REST endpoints for ticket triage, PII sanitization, samples, and KB inspection."""
+"""Versioned REST endpoints for ticket triage, PII sanitization, lexicon, groups, samples, and KB."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ router = APIRouter(prefix="/api/v1", tags=["ITSM Triage & Security Guard"])
 
 @router.get("/health", response_model=HealthStatus)
 async def get_health(request: Request) -> HealthStatus:
-    """Return service health, Ollama reachability, and RAG vector store readiness."""
+    """Return service health, Ollama reachability, RAG readiness, and lexicon count."""
     state = request.app.state
     ollama_ok = await state.llm_adapter.is_available()
     return HealthStatus(
@@ -30,6 +30,7 @@ async def get_health(request: Request) -> HealthStatus:
         ollama_model=state.settings.ollama_model,
         vector_store_backend=state.vector_store.backend_name,
         knowledge_base_documents=state.vector_store.document_count,
+        lexicon_terms=state.lexicon_resolver.term_count,
     )
 
 
@@ -45,6 +46,12 @@ async def list_knowledge_base(request: Request) -> list[KnowledgeDocument]:
     return request.app.state.vector_store.list_documents()
 
 
+@router.get("/groups", response_model=list[str])
+async def list_canonical_groups(request: Request) -> list[str]:
+    """Return the strictly case-normalized canonical ServiceNow escalation group codes."""
+    return sorted(set(request.app.state.canonical_groups.values()))
+
+
 @router.post("/sanitize", response_model=SanitizationResult)
 async def preview_sanitization(payload: TicketInput, request: Request) -> SanitizationResult:
     """Preview GDPR/PII anonymization output without invoking RAG or LLM."""
@@ -53,5 +60,5 @@ async def preview_sanitization(payload: TicketInput, request: Request) -> Saniti
 
 @router.post("/triage", response_model=TriageResult)
 async def triage_ticket(payload: TicketInput, request: Request) -> TriageResult:
-    """Run full GDPR-safe triage: Security Guard -> PII Sanitization -> RAG -> Ollama/Fallback -> Read-Only PS Validation."""
+    """Run full GDPR-safe triage: Security Guard -> PII Mask -> Lexicon -> RAG -> LLM -> Read-Only PS."""
     return await request.app.state.triage_service.triage_ticket(payload)

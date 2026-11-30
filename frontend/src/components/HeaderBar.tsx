@@ -1,6 +1,6 @@
 "use client";
 
-import { Cpu, Database, Lock, ShieldCheck } from "lucide-react";
+import { BookMarked, Cpu, Database, Lock, ShieldCheck } from "lucide-react";
 import type { HealthStatus } from "@/lib/types";
 
 interface HeaderBarProps {
@@ -22,11 +22,11 @@ export function HeaderBar({ health, apiError }: HeaderBarProps) {
                 ITSM AI Ticket Triage Guard
               </h1>
               <span className="rounded-full border border-cyan-500/30 bg-cyan-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-cyan-300">
-                SOC + L1 Ops
+                ResortOps SOC + L1
               </span>
             </div>
             <p className="text-xs text-slate-400">
-              GDPR PII Masking · Local RAG Runbooks · Social Engineering Guard · Read-Only PowerShell
+              GDPR PII Masking · Field Lexicon Decoder · Decision-Tree RAG · Read-Only PowerShell
             </p>
           </div>
         </div>
@@ -34,7 +34,7 @@ export function HeaderBar({ health, apiError }: HeaderBarProps) {
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <div className="flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-emerald-300">
             <Lock className="h-3.5 w-3.5" />
-            <span className="font-medium">GDPR Shield Active</span>
+            <span className="font-medium">GDPR / NDA Shield</span>
           </div>
 
           {health ? (
@@ -50,14 +50,21 @@ export function HeaderBar({ health, apiError }: HeaderBarProps) {
                 <span className="font-medium">
                   {health.ollama_reachable
                     ? `Ollama (${health.ollama_model})`
-                    : "Structured Demo Mode (Ollama Offline)"}
+                    : "Decision-Tree RAG Mode"}
                 </span>
               </div>
 
               <div className="flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 py-1.5 text-slate-300">
                 <Database className="h-3.5 w-3.5 text-indigo-400" />
                 <span>
-                  RAG: <strong>{health.knowledge_base_documents}</strong> runbooks ({health.vector_store_backend})
+                  RAG: <strong>{health.knowledge_base_documents}</strong> KBs
+                </span>
+              </div>
+
+              <div className="flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 py-1.5 text-slate-300">
+                <BookMarked className="h-3.5 w-3.5 text-cyan-400" />
+                <span>
+                  Lexique: <strong>{health.lexicon_terms}</strong> termes
                 </span>
               </div>
             </>

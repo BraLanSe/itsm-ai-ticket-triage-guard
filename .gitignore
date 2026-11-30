@@ -55,6 +55,13 @@ pnpm-debug.log*
 !.env.example
 docker-compose.override.yml
 
+# Sensitive source spreadsheets, local NDA mapping rules & raw exports (STRICT NDA / GDPR — NEVER COMMIT)
+*.xlsx
+*.xls
+*.xlsm
+*.csv
+*.local.json
+
 # OS & Editors
 .DS_Store
 Thumbs.db
