@@ -1,0 +1,93 @@
+"""FastAPI application factory and lifespan container wiring."""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.api.routes import router as api_router
+from app.application.pii_sanitizer import PIISanitizer
+from app.application.triage_service import TicketTriageService
+from app.core.config import Settings, get_settings
+from app.domain.security_guard import SecurityGuard
+from app.infrastructure.kb_loader import load_markdown_knowledge_base
+from app.infrastructure.ollama_adapter import OllamaTriageAdapter
+from app.infrastructure.vector_store import LocalRAGVectorStore
+
+logger = logging.getLogger(__name__)
+
+
+def _wire_dependencies(app: FastAPI, settings: Settings) -> None:
+    """Instantiate Clean Architecture adapters and wire them into app.state."""
+    sanitizer = PIISanitizer()
+    security_guard = SecurityGuard()
+    vector_store = LocalRAGVectorStore(persist_dir=settings.chroma_persist_dir)
+
+    documents = load_markdown_knowledge_base(settings.knowledge_base_dir)
+    indexed = vector_store.index_documents(documents)
+    logger.info(
+        "Loaded %d ITSM knowledge base runbook(s) into %s from %s",
+        indexed,
+        vector_store.backend_name,
+        settings.knowledge_base_dir,
+    )
+
+    llm_adapter = OllamaTriageAdapter(
+        base_url=settings.ollama_base_url,
+        model=settings.ollama_model,
+        timeout_seconds=settings.ollama_timeout_seconds,
+    )
+    llm_adapter.set_document_index(documents)
+
+    triage_service = TicketTriageService(
+        sanitizer=sanitizer,
+        security_guard=security_guard,
+        knowledge_base=vector_store,
+        llm_analyzer=llm_adapter,
+        rag_top_k=settings.rag_top_k,
+    )
+
+    app.state.settings = settings
+    app.state.sanitizer = sanitizer
+    app.state.security_guard = security_guard
+    app.state.vector_store = vector_store
+    app.state.llm_adapter = llm_adapter
+    app.state.triage_service = triage_service
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    """Create and configure the FastAPI application instance."""
+    resolved_settings = settings or get_settings()
+
+    @asynccontextmanager
+    async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+        _wire_dependencies(application, resolved_settings)
+        yield
+
+    application = FastAPI(
+        title=resolved_settings.app_name,
+        version=resolved_settings.app_version,
+        description=(
+            "GDPR-compliant ITSM AI Ticket Triage & Cybersecurity Guard "
+            "with local RAG runbook retrieval, Ollama LLM integration, and read-only PowerShell verification."
+        ),
+        lifespan=lifespan,
+    )
+
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=resolved_settings.cors_origins,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    application.include_router(api_router)
+    return application
+
+
+app = create_app()

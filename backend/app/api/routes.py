@@ -1,0 +1,57 @@
+"""Versioned REST endpoints for ticket triage, PII sanitization, samples, and KB inspection."""
+
+from __future__ import annotations
+
+from fastapi import APIRouter, Request
+
+from app.domain.models import (
+    HealthStatus,
+    KnowledgeDocument,
+    SampleTicket,
+    SanitizationResult,
+    TicketInput,
+    TriageResult,
+)
+from app.infrastructure.sample_tickets import SAMPLE_TICKETS
+
+router = APIRouter(prefix="/api/v1", tags=["ITSM Triage & Security Guard"])
+
+
+@router.get("/health", response_model=HealthStatus)
+async def get_health(request: Request) -> HealthStatus:
+    """Return service health, Ollama reachability, and RAG vector store readiness."""
+    state = request.app.state
+    ollama_ok = await state.llm_adapter.is_available()
+    return HealthStatus(
+        status="ok",
+        service=state.settings.app_name,
+        version=state.settings.app_version,
+        ollama_reachable=ollama_ok,
+        ollama_model=state.settings.ollama_model,
+        vector_store_backend=state.vector_store.backend_name,
+        knowledge_base_documents=state.vector_store.document_count,
+    )
+
+
+@router.get("/samples", response_model=list[SampleTicket])
+async def list_sample_tickets() -> list[SampleTicket]:
+    """Return pre-filled synthetic ITSM and social engineering demo scenarios."""
+    return SAMPLE_TICKETS
+
+
+@router.get("/kb", response_model=list[KnowledgeDocument])
+async def list_knowledge_base(request: Request) -> list[KnowledgeDocument]:
+    """List all loaded fictional Markdown ITSM runbooks indexed in the local RAG store."""
+    return request.app.state.vector_store.list_documents()
+
+
+@router.post("/sanitize", response_model=SanitizationResult)
+async def preview_sanitization(payload: TicketInput, request: Request) -> SanitizationResult:
+    """Preview GDPR/PII anonymization output without invoking RAG or LLM."""
+    return request.app.state.sanitizer.sanitize_ticket(payload)
+
+
+@router.post("/triage", response_model=TriageResult)
+async def triage_ticket(payload: TicketInput, request: Request) -> TriageResult:
+    """Run full GDPR-safe triage: Security Guard -> PII Sanitization -> RAG -> Ollama/Fallback -> Read-Only PS Validation."""
+    return await request.app.state.triage_service.triage_ticket(payload)

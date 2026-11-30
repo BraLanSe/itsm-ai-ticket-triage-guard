@@ -1,0 +1,18 @@
+[project]
+name = "itsm-ai-ticket-triage-guard-backend"
+version = "1.0.0"
+description = "Clean Architecture FastAPI backend for GDPR-compliant ITSM ticket triage, RAG runbook retrieval, and social engineering detection."
+requires-python = ">=3.12"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+ignore = ["S101", "B008", "E501"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-v --tb=short"
