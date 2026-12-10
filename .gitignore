@@ -61,6 +61,7 @@ docker-compose.override.yml
 *.xlsm
 *.csv
 *.local.json
+config/servicenow_mapping.json
 
 # OS & Editors
 .DS_Store

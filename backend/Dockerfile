@@ -15,6 +15,7 @@ RUN pip install --upgrade pip && pip install -r /app/requirements.txt
 
 COPY backend/app /app/app
 COPY knowledge_base /app/knowledge_base
+COPY config/servicenow_mapping.example.json /app/config/servicenow_mapping.example.json
 
 RUN mkdir -p /app/.chroma_data && chown -R appuser:appuser /app
 

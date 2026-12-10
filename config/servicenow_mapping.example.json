@@ -1,0 +1,106 @@
+{
+  "instance_url": "https://itsm.resortops.local",
+  "defaults": {
+    "u_region": "EMEA",
+    "u_segment": "ResortOps Parks & Experiences",
+    "u_support_level": "Level 1",
+    "contact_type": "phone"
+  },
+  "assignment_groups": {
+    "euc-field-ops": "",
+    "euc-servicedesk-n1": "",
+    "euc-iam-security": "",
+    "euc-workstation": "",
+    "euc-onsite-support": "",
+    "app-pos-support": "",
+    "app-monetique-support": "",
+    "app-food-safety": "",
+    "app-hotel-systems": "",
+    "ops-network": "",
+    "ops-datacenter-itoc": "",
+    "ops-messaging-mcss": "",
+    "sec-global-auth": "",
+    "sec-soc-csirt": ""
+  },
+  "cmdb_cis": {
+    "000000-POS": "",
+    "000000-BUREAUTIQUE": "",
+    "000000-MOBILE": "",
+    "MyID": "",
+    "Printer (Generic)": "",
+    "ParkOps REVELATION": "",
+    "ParkOps Active Directory": ""
+  },
+  "locations": {},
+  "technology_codes": {},
+  "sub_technology_codes": {},
+  "group_aliases": {},
+  "ci_aliases": {},
+  "subcategories_by_category": {
+    "access": [
+      { "value": "authenication", "label": "Authentication" },
+      { "value": "application", "label": "Application" },
+      { "value": "unauthorized", "label": "Unauthorized" },
+      { "value": "software", "label": "Software" }
+    ],
+    "hardware": [
+      { "value": "peripheral", "label": "Peripheral" },
+      { "value": "component", "label": "Component" },
+      { "value": "hardware", "label": "Hardware" },
+      { "value": "monitor", "label": "Monitor" },
+      { "value": "disk", "label": "Disk" },
+      { "value": "keyboard", "label": "Keyboard" },
+      { "value": "mouse", "label": "Mouse" },
+      { "value": "cpu", "label": "CPU" }
+    ],
+    "repair": [
+      { "value": "hardware", "label": "Hardware" },
+      { "value": "software", "label": "Software" },
+      { "value": "peripheral", "label": "Peripheral" },
+      { "value": "component", "label": "Component" },
+      { "value": "connectivity", "label": "Connectivity" }
+    ],
+    "errormessage": [
+      { "value": "application", "label": "Application" },
+      { "value": "software", "label": "Software" },
+      { "value": "data", "label": "Data" },
+      { "value": "authenication", "label": "Authentication" }
+    ],
+    "performance": [
+      { "value": "performance", "label": "Performance" },
+      { "value": "connectivity", "label": "Connectivity" },
+      { "value": "application", "label": "Application" },
+      { "value": "hardware", "label": "Hardware" }
+    ],
+    "security": [
+      { "value": "unauthorized", "label": "Unauthorized" },
+      { "value": "alert", "label": "Alert" },
+      { "value": "authenication", "label": "Authentication" },
+      { "value": "data", "label": "Data" }
+    ],
+    "check": [
+      { "value": "availability", "label": "Availability" },
+      { "value": "functionality", "label": "Functionality" },
+      { "value": "data", "label": "Data" },
+      { "value": "connectivity", "label": "Connectivity" }
+    ],
+    "install": [
+      { "value": "software", "label": "Software" },
+      { "value": "hardware", "label": "Hardware" },
+      { "value": "application", "label": "Application" }
+    ],
+    "update": [
+      { "value": "patch", "label": "Patch" },
+      { "value": "version", "label": "Version" },
+      { "value": "software", "label": "Software" }
+    ],
+    "remove": [
+      { "value": "software", "label": "Software" },
+      { "value": "hardware", "label": "Hardware" }
+    ],
+    "event": [
+      { "value": "alert", "label": "Alert" },
+      { "value": "availability", "label": "Availability" }
+    ]
+  }
+}

@@ -124,3 +124,183 @@ export interface HealthStatus {
   knowledge_base_documents: number;
   lexicon_terms: number;
 }
+
+export type ServiceNowMode =
+  | "AUTO"
+  | "CLOSURE_N1"
+  | "ESCALATION_N2"
+  | "CHASER"
+  | "GUIDED_DIAGNOSTIC";
+
+export type ServiceNowCategory =
+  | "access"
+  | "check"
+  | "errormessage"
+  | "event"
+  | "hardware"
+  | "install"
+  | "performance"
+  | "remove"
+  | "repair"
+  | "security"
+  | "update";
+
+export type ServiceNowRegion = "APAC" | "EMEA" | "JP" | "LATAM" | "NA";
+export type ServiceNowSupportLevel = "Level 1" | "Level 2" | "Level 3" | "Other";
+export type ServiceNowContactType =
+  | "audits"
+  | "automation"
+  | "chat"
+  | "email"
+  | "governance"
+  | "phone"
+  | "self-service"
+  | "shoulder_tap"
+  | "walk_up";
+
+export type ServiceNowCloseCode =
+  | "Solved (Work Around)"
+  | "Solved (Permanently)"
+  | "Solved Remotely (Work Around)"
+  | "Solved Remotely (Permanently)"
+  | "Not Solved (Not Reproducible)"
+  | "Closed/Resolved by Caller"
+  | "Working as Designed";
+
+export type ServiceNowCodeArea =
+  | "data"
+  | "hardware"
+  | "software"
+  | "validation"
+  | "change_induced"
+  | "capacity_related"
+  | "knowledge_training"
+  | "security_related"
+  | "component_issue";
+
+export type MappingSection =
+  | "assignment_groups"
+  | "cmdb_cis"
+  | "locations"
+  | "technology_codes"
+  | "sub_technology_codes";
+
+export interface SubcategoryChoice {
+  value: string;
+  label: string;
+}
+
+export interface MissingSysIdWarning {
+  field: string;
+  section: MappingSection;
+  name: string;
+  message: string;
+}
+
+export interface GuidedDiagnosticItem {
+  title: string;
+  command_or_action: string;
+  purpose: string;
+}
+
+export interface ServiceNowDraftRequest {
+  raw_notes: string;
+  mode: ServiceNowMode;
+  include_guided_diagnostic: boolean;
+  caller_id: string;
+  u_email_recipient: string;
+  u_machine_name: string;
+  u_alternatecontactinfo: string;
+  location: string;
+  u_technology_code?: string;
+  u_sub_technology_code?: string;
+  assignment_group: string;
+  cmdb_ci: string;
+  category: ServiceNowCategory | null;
+  subcategory: string;
+  impact: number | null;
+  urgency: number | null;
+  contact_type: ServiceNowContactType;
+  u_support_level: ServiceNowSupportLevel;
+  u_region: ServiceNowRegion;
+  u_segment: string;
+  close_code: ServiceNowCloseCode | null;
+  u_code_area: ServiceNowCodeArea | null;
+}
+
+export interface ServiceNowIncidentFields {
+  caller_id: string;
+  u_email_recipient: string;
+  cmdb_ci: string;
+  assignment_group: string;
+  category: ServiceNowCategory;
+  subcategory: string;
+  impact: number;
+  urgency: number;
+  short_description: string;
+  description: string;
+  u_region: ServiceNowRegion;
+  u_segment: string;
+  u_support_level: ServiceNowSupportLevel;
+  contact_type: ServiceNowContactType;
+  u_machine_name: string;
+  u_alternatecontactinfo: string;
+  location: string;
+  u_technology_code: string;
+  u_sub_technology_code: string;
+  work_notes: string;
+  state: 1 | 10 | 11 | 14;
+  close_code: ServiceNowCloseCode | null;
+  close_notes: string;
+  u_code_area: ServiceNowCodeArea | null;
+}
+
+export interface ServiceNowDraftResponse {
+  detected_mode: "CLOSURE_N1" | "ESCALATION_N2" | "CHASER" | "GUIDED_DIAGNOSTIC";
+  existing_incident_number: string | null;
+  instance_url: string;
+  fields: ServiceNowIncidentFields;
+  resolved_sys_ids: Record<string, string>;
+  missing_sys_ids: MissingSysIdWarning[];
+  structured_ticket_fr: string;
+  short_description_en: string;
+  work_notes: string;
+  close_notes_en: string;
+  work_notes_language: "FR" | "EN";
+  polaris_url: string;
+  url_length: number;
+  url_truncated_long_fields: boolean;
+  excluded_url_fields: string[];
+  gform_script: string;
+  guided_diagnostic_steps: GuidedDiagnosticItem[];
+  security_notice: string;
+}
+
+export interface MappingMergeRequest {
+  instance_url?: string | null;
+  assignment_groups?: Record<string, string>;
+  cmdb_cis?: Record<string, string>;
+  locations?: Record<string, string>;
+  technology_codes?: Record<string, string>;
+  sub_technology_codes?: Record<string, string>;
+  subcategories_by_category?: Record<string, SubcategoryChoice[]>;
+}
+
+export interface MappingEntryUpdateRequest {
+  section: MappingSection;
+  name: string;
+  sys_id: string;
+}
+
+export interface MappingSummaryResponse {
+  using_local_config: boolean;
+  instance_url: string;
+  defaults: Record<string, string>;
+  counts: Record<string, number>;
+  assignment_groups: Record<string, string>;
+  cmdb_cis: Record<string, string>;
+  locations: Record<string, string>;
+  technology_codes: Record<string, string>;
+  sub_technology_codes: Record<string, string>;
+  subcategories_by_category: Record<string, SubcategoryChoice[]>;
+}

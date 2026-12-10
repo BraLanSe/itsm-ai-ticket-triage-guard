@@ -1,6 +1,11 @@
 import type {
   HealthStatus,
+  MappingEntryUpdateRequest,
+  MappingMergeRequest,
+  MappingSummaryResponse,
   SampleTicket,
+  ServiceNowDraftRequest,
+  ServiceNowDraftResponse,
   TicketInput,
   TriageResult,
 } from "./types";
@@ -52,5 +57,40 @@ export function submitTicketTriage(ticket: TicketInput): Promise<TriageResult> {
   return requestJson<TriageResult>("/api/v1/triage", {
     method: "POST",
     body: JSON.stringify(ticket),
+  });
+}
+
+export function fetchServiceNowMapping(): Promise<MappingSummaryResponse> {
+  return requestJson<MappingSummaryResponse>("/api/v1/servicenow/mapping");
+}
+
+export function mergeServiceNowMapping(
+  payload: MappingMergeRequest
+): Promise<MappingSummaryResponse> {
+  return requestJson<MappingSummaryResponse>("/api/v1/servicenow/mapping/merge", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateServiceNowMappingEntry(
+  payload: MappingEntryUpdateRequest
+): Promise<MappingSummaryResponse> {
+  return requestJson<MappingSummaryResponse>("/api/v1/servicenow/mapping/entry", {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function fetchServiceNowExtractorScript(): Promise<{ script: string }> {
+  return requestJson<{ script: string }>("/api/v1/servicenow/extractor-script");
+}
+
+export function generateServiceNowDraft(
+  payload: ServiceNowDraftRequest
+): Promise<ServiceNowDraftResponse> {
+  return requestJson<ServiceNowDraftResponse>("/api/v1/servicenow/draft", {
+    method: "POST",
+    body: JSON.stringify(payload),
   });
 }

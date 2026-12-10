@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AlertCircle, ShieldCheck } from "lucide-react";
+import { AlertCircle, ArrowRight, ExternalLink, ShieldCheck } from "lucide-react";
 import { HeaderBar } from "@/components/HeaderBar";
 import { InteractiveChecklist } from "@/components/InteractiveChecklist";
 import { ItilResolutionCard } from "@/components/ItilResolutionCard";
 import { PowerShellPanel } from "@/components/PowerShellPanel";
 import { SanitizedPayloadPanel } from "@/components/SanitizedPayloadPanel";
 import { SecurityRiskGauge } from "@/components/SecurityRiskGauge";
+import { ServiceNowWorkspace } from "@/components/ServiceNowWorkspace";
 import { TicketComposer } from "@/components/TicketComposer";
 import { fetchHealth, fetchSampleTickets, submitTicketTriage } from "@/lib/api";
 import type { HealthStatus, SampleTicket, TicketInput, TriageResult } from "@/lib/types";
@@ -21,6 +22,12 @@ const EMPTY_FORM: TicketInput = {
 };
 
 export default function ConsolePage() {
+  const [activeTab, setActiveTab] = useState<"triage" | "servicenow">("triage");
+  const [servicenowPrefill, setServicenowPrefill] = useState<{
+    raw_notes?: string;
+    assignment_group?: string;
+    cmdb_ci?: string;
+  } | null>(null);
   const [health, setHealth] = useState<HealthStatus | null>(null);
   const [samples, setSamples] = useState<SampleTicket[]>([]);
   const [selectedSampleId, setSelectedSampleId] = useState<string | null>(null);
@@ -87,11 +94,51 @@ export default function ConsolePage() {
     }
   };
 
+  const handleHandoffToServiceNow = () => {
+    if (!result) return;
+    setServicenowPrefill({
+      raw_notes: `${form.subject}\nSite: ${form.affected_site}\n${form.description}`,
+      assignment_group: result.escalation_group,
+      cmdb_ci: result.ci_to_use,
+    });
+    setActiveTab("servicenow");
+  };
+
   return (
     <div className="min-h-screen bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-slate-900 via-[#090d16] to-[#050810]">
       <HeaderBar health={health} apiError={errorMessage} />
 
       <main className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6">
+        {/* Workspace Switcher: Triage IA & SOC vs Assistant ServiceNow Polaris */}
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <div className="inline-flex rounded-xl border border-slate-800 bg-[#0f172a]/90 p-1">
+            <button
+              type="button"
+              onClick={() => setActiveTab("triage")}
+              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+                activeTab === "triage"
+                  ? "bg-cyan-500/20 text-cyan-100 shadow-sm"
+                  : "text-slate-400 hover:text-slate-200"
+              }`}
+            >
+              <ShieldCheck className="h-3.5 w-3.5 text-cyan-400" />
+              Triage IA &amp; Garde-fou SOC
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("servicenow")}
+              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+                activeTab === "servicenow"
+                  ? "bg-emerald-500/20 text-emerald-100 shadow-sm"
+                  : "text-slate-400 hover:text-slate-200"
+              }`}
+            >
+              <ExternalLink className="h-3.5 w-3.5 text-emerald-400" />
+              Assistant ServiceNow (Polaris &amp; g_form)
+            </button>
+          </div>
+        </div>
+
         {errorMessage && (
           <div className="mb-5 flex items-center gap-2.5 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs text-rose-200">
             <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
@@ -99,6 +146,9 @@ export default function ConsolePage() {
           </div>
         )}
 
+        {activeTab === "servicenow" ? (
+          <ServiceNowWorkspace prefill={servicenowPrefill} />
+        ) : (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* Left Column: Ticket Intake & Workbook-Aligned Synthetic Scenarios */}
           <div className="lg:col-span-5">
@@ -117,6 +167,23 @@ export default function ConsolePage() {
           <div className="space-y-5 lg:col-span-7">
             {result ? (
               <>
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 px-4 py-3">
+                  <p className="text-xs text-emerald-100">
+                    Prêt à créer le ticket dans ServiceNow avec le groupe{" "}
+                    <code className="rounded bg-slate-900 px-1.5 py-0.5 text-emerald-300">
+                      {result.escalation_group}
+                    </code>{" "}
+                    ?
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleHandoffToServiceNow}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-500"
+                  >
+                    Générer lien Polaris &amp; script g_form
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
                 <SecurityRiskGauge assessment={result.security_risk_alert} />
                 <ItilResolutionCard result={result} />
                 <InteractiveChecklist
@@ -169,6 +236,7 @@ export default function ConsolePage() {
             )}
           </div>
         </div>
+        )}
       </main>
     </div>
   );

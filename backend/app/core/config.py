@@ -24,6 +24,30 @@ def _default_kb_dir() -> Path:
     return candidate
 
 
+def _default_servicenow_mapping_path() -> Path:
+    """Resolve local config/servicenow_mapping.json (falling back to example template if absent)."""
+    env_path = os.getenv("SERVICENOW_MAPPING_PATH")
+    if env_path:
+        return Path(env_path).resolve()
+    repo_root = Path(__file__).resolve().parents[3]
+    local_cfg = repo_root / "config" / "servicenow_mapping.json"
+    if local_cfg.exists():
+        return local_cfg
+    docker_cfg = Path("/app/config/servicenow_mapping.json")
+    if docker_cfg.exists():
+        return docker_cfg
+    return local_cfg
+
+
+def _default_servicenow_example_path() -> Path:
+    """Resolve committed example mapping template used when local config is not yet created."""
+    repo_root = Path(__file__).resolve().parents[3]
+    candidate = repo_root / "config" / "servicenow_mapping.example.json"
+    if candidate.exists():
+        return candidate
+    return Path("/app/config/servicenow_mapping.example.json")
+
+
 def _parse_cors_origins(raw: str) -> list[str]:
     return [origin.strip() for origin in raw.split(",") if origin.strip()]
 
@@ -53,6 +77,11 @@ class Settings:
         default_factory=lambda: os.getenv("CHROMA_PERSIST_DIR", "./.chroma_data")
     )
     rag_top_k: int = field(default_factory=lambda: int(os.getenv("RAG_TOP_K", "3")))
+    servicenow_mapping_path: Path = field(default_factory=_default_servicenow_mapping_path)
+    servicenow_example_path: Path = field(default_factory=_default_servicenow_example_path)
+    servicenow_base_url: str | None = field(
+        default_factory=lambda: os.getenv("SERVICENOW_BASE_URL") or None
+    )
 
 
 def get_settings() -> Settings:

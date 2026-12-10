@@ -12,6 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.routes import router as api_router
 from app.application.lexicon_resolver import LexiconResolver
 from app.application.pii_sanitizer import PIISanitizer
+from app.application.servicenow_service import ServiceNowTicketService
 from app.application.triage_service import TicketTriageService
 from app.core.config import Settings, get_settings
 from app.domain.security_guard import SecurityGuard
@@ -20,6 +21,7 @@ from app.infrastructure.kb_loader import (
     load_markdown_knowledge_base,
 )
 from app.infrastructure.ollama_adapter import OllamaTriageAdapter
+from app.infrastructure.servicenow_mapping_store import ServiceNowMappingStore
 from app.infrastructure.vector_store import LocalRAGVectorStore
 
 logger = logging.getLogger(__name__)
@@ -60,6 +62,13 @@ def _wire_dependencies(app: FastAPI, settings: Settings) -> None:
         rag_top_k=settings.rag_top_k,
     )
 
+    servicenow_mapping_store = ServiceNowMappingStore(
+        local_path=settings.servicenow_mapping_path,
+        example_path=settings.servicenow_example_path,
+        base_url_override=settings.servicenow_base_url,
+    )
+    servicenow_service = ServiceNowTicketService(mapping_store=servicenow_mapping_store)
+
     app.state.settings = settings
     app.state.sanitizer = sanitizer
     app.state.lexicon_resolver = lexicon_resolver
@@ -68,6 +77,8 @@ def _wire_dependencies(app: FastAPI, settings: Settings) -> None:
     app.state.vector_store = vector_store
     app.state.llm_adapter = llm_adapter
     app.state.triage_service = triage_service
+    app.state.servicenow_mapping_store = servicenow_mapping_store
+    app.state.servicenow_service = servicenow_service
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:

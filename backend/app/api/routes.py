@@ -12,6 +12,13 @@ from app.domain.models import (
     TicketInput,
     TriageResult,
 )
+from app.domain.servicenow_models import (
+    MappingEntryUpdateRequest,
+    MappingMergeRequest,
+    MappingSummaryResponse,
+    ServiceNowDraftRequest,
+    ServiceNowDraftResponse,
+)
 from app.infrastructure.sample_tickets import SAMPLE_TICKETS
 
 router = APIRouter(prefix="/api/v1", tags=["ITSM Triage & Security Guard"])
@@ -62,3 +69,41 @@ async def preview_sanitization(payload: TicketInput, request: Request) -> Saniti
 async def triage_ticket(payload: TicketInput, request: Request) -> TriageResult:
     """Run full GDPR-safe triage: Security Guard -> PII Mask -> Lexicon -> RAG -> LLM -> Read-Only PS."""
     return await request.app.state.triage_service.triage_ticket(payload)
+
+
+@router.get("/servicenow/mapping", response_model=MappingSummaryResponse)
+async def get_servicenow_mapping(request: Request) -> MappingSummaryResponse:
+    """Return local ServiceNow sys_id mapping (groups, CIs, locations, subcategories)."""
+    return request.app.state.servicenow_mapping_store.get_summary()
+
+
+@router.post("/servicenow/mapping/merge", response_model=MappingSummaryResponse)
+async def merge_servicenow_mapping(
+    payload: MappingMergeRequest, request: Request
+) -> MappingSummaryResponse:
+    """Merge JSON extracted from the ServiceNow browser console into config/servicenow_mapping.json."""
+    return request.app.state.servicenow_mapping_store.merge_import(payload)
+
+
+@router.patch("/servicenow/mapping/entry", response_model=MappingSummaryResponse)
+async def upsert_servicenow_mapping_entry(
+    payload: MappingEntryUpdateRequest, request: Request
+) -> MappingSummaryResponse:
+    """Quickly save or update a single ServiceNow reference sys_id directly from the UI."""
+    return request.app.state.servicenow_mapping_store.upsert_entry(payload)
+
+
+@router.get("/servicenow/extractor-script")
+async def get_servicenow_extractor_script(request: Request) -> dict[str, str]:
+    """Return the strictly read-only browser console script to extract ServiceNow sys_ids."""
+    return {
+        "script": request.app.state.servicenow_mapping_store.get_readonly_extractor_script()
+    }
+
+
+@router.post("/servicenow/draft", response_model=ServiceNowDraftResponse)
+async def generate_servicenow_draft(
+    payload: ServiceNowDraftRequest, request: Request
+) -> ServiceNowDraftResponse:
+    """Generate structured ServiceNow fields, clickable Polaris URL, and Shadow-DOM g_form script."""
+    return request.app.state.servicenow_service.generate_draft(payload)
