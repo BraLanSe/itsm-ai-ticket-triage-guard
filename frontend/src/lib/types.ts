@@ -269,8 +269,10 @@ export interface ServiceNowDraftResponse {
   work_notes_language: "FR" | "EN";
   polaris_url: string;
   url_length: number;
+  max_url_length: number;
   url_truncated_long_fields: boolean;
   excluded_url_fields: string[];
+  extracted_entities: Record<string, string>;
   gform_script: string;
   guided_diagnostic_steps: GuidedDiagnosticItem[];
   security_notice: string;

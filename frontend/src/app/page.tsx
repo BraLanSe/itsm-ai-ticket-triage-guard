@@ -134,7 +134,7 @@ export default function ConsolePage() {
               }`}
             >
               <ExternalLink className="h-3.5 w-3.5 text-emerald-400" />
-              Assistant ServiceNow (Polaris &amp; g_form)
+              Assistant ServiceNow (Lien Direct 1 Clic)
             </button>
           </div>
         </div>
@@ -180,7 +180,7 @@ export default function ConsolePage() {
                     onClick={handleHandoffToServiceNow}
                     className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-500"
                   >
-                    Générer lien Polaris &amp; script g_form
+                    Générer le lien direct ServiceNow
                     <ArrowRight className="h-3.5 w-3.5" />
                   </button>
                 </div>

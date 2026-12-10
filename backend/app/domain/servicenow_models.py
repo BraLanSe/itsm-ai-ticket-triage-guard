@@ -181,13 +181,15 @@ class ServiceNowDraftResponse(BaseModel):
     work_notes_language: Literal["FR", "EN"] = "FR"
     polaris_url: str
     url_length: int = Field(..., ge=1)
+    max_url_length: int = Field(default=4200, ge=1)
     url_truncated_long_fields: bool = False
     excluded_url_fields: list[str] = Field(default_factory=list)
-    gform_script: str
+    extracted_entities: dict[str, str] = Field(default_factory=dict)
+    gform_script: str = ""
     guided_diagnostic_steps: list[GuidedDiagnosticItem] = Field(default_factory=list)
     security_notice: str = (
-        "Read-only draft only: zero session tokens, zero cookies, and g_form.save()/submit() "
-        "are strictly forbidden. Review manually before saving in ServiceNow."
+        "Direct Polaris pre-fill URL only: zero session tokens, zero cookies, zero console script "
+        "needed for daily ticketing, and manual review/save is always required in ServiceNow."
     )
 
 

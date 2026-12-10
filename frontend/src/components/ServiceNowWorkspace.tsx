@@ -7,7 +7,6 @@ import {
   ChevronDown,
   ChevronUp,
   ClipboardCheck,
-  Code2,
   Copy,
   Database,
   ExternalLink,
@@ -18,6 +17,7 @@ import {
   RefreshCw,
   Save,
   Sparkles,
+  Tag,
   Wrench,
 } from "lucide-react";
 import {
@@ -51,8 +51,6 @@ interface ServiceNowWorkspaceProps {
 interface PresetScenario {
   id: string;
   label: string;
-  badge: string;
-  mode: ServiceNowMode;
   includeGuided?: boolean;
   notes: string;
 }
@@ -61,43 +59,39 @@ const PRESETS: PresetScenario[] = [
   {
     id: "closure-cleanmgr",
     label: "Clôture N1 — PC lent",
-    badge: "CLOSURE_N1",
-    mode: "CLOSURE_N1",
     notes:
       "Poste WKST-PARK-042 très lent signalé par utilisateur au 4-55-12. Actions réalisées : nettoyage disque via cleanmgr et vérification intégrité image Windows via DISM. Redémarrage effectué, performances revenues à la normale, confirmé avec l'utilisateur. Résolu N1.",
   },
   {
-    id: "closure-phishing",
-    label: "Clôture N1 — Vérif URL",
-    badge: "CLOSURE_N1",
-    mode: "CLOSURE_N1",
+    id: "closure-monetique",
+    label: "Clôture N1 — Note / Paiement",
     notes:
-      "Appel au +33 1 00 00 00 00 : demande de vérification anti-phishing suite à une alerte pop-up pointant vers dotnet.microsoft.com. URL légitime vérifiée (faux positif), utilisateur rassuré. Clôture N1.",
+      "Tél +33 1 00 00 00 00\nID 80000101\nNOTE PAS CLOTURE APRES PAYEMENT\nLBR 90520\nNUM TRANSACTION 99004579\nMONTANT 155\nPAYEMENT ACCEPTE\nRESOLU",
+  },
+  {
+    id: "closure-phishing",
+    label: "Clôture N1 — Vérif Pop-up",
+    notes:
+      "ID 80000102 DEVICE ID 900663 demande vérification si le pop-up pointant vers dotnet.microsoft.com est du phishing ou authentique. URL officielle Microsoft vérifiée, pas de phishing, résolu N1.",
   },
   {
     id: "escalation-tpe",
-    label: "Escalade N2 — TPE / POS HS",
-    badge: "ESCALATION_N2",
-    mode: "ESCALATION_N2",
+    label: "Escalade N2 — TPE / Tickets",
     notes:
-      "Boutique LBR 1402 (P_01402) : TPE PAX sur caisse POS-1402-01 écran noir / HS malgré vérification câble alimentation et redémarrage caisse. Contact sur place 4-62-18. 1 seule caisse impactée, besoin intervention matériel terrain.",
+      "NORTH PAVILION TPE BLANC AVEC TABLETTE DE PAYEMENT LES TICKETS SORTENT A MOITIE ET ECRITURES EFFACEES\nID CLAIRE DUPONT\nNUM TEL +33 1 00 00 00 00 / 50099\nID TPE 900297 NUM TERMINAL 9628\nID DEVICE TABLETTE 900607",
   },
   {
-    id: "escalation-global-auth",
-    label: "Escalade N2 — MyID / Okta (EN)",
-    badge: "GLOBAL EN",
-    mode: "ESCALATION_N2",
+    id: "escalation-sonde",
+    label: "Escalade N2 — Sonde CHEF",
     notes:
-      "Utilisateur bloqué sur MyID / Okta MFA lors de la connexion au portail. Statut Okta vérifié au N1, boucle MFA persistante après test en navigation privée. Contact 4-18-90. Escalade équipe globale authentification demandée.",
+      "Sonde de la Tablette CHEF ne se synchronise plus\nDevice du thermomètre: 900358\nDevice ID de la tablette: pas de Device\nTél: +33 1 00 00 00 00 / 4 27 91\nLocation: Bistro Central / cuisine",
   },
   {
-    id: "chaser-inc",
-    label: "Relance — CHASER INC",
-    badge: "CHASER",
-    mode: "CHASER",
+    id: "chaser-myid",
+    label: "Relance — CHASER MyID (EN)",
     includeGuided: true,
     notes:
-      "Relance sur INC0123456 : l'utilisateur rappelle (4-77-10) car le lecteur réseau et le raccourci SJS.lnk sur WKST-PARK-088 ne fonctionnent toujours pas après le reset échoué. Vérifications déjà faites : net use et gpupdate. Merci de reprendre en charge sans redemander les étapes déjà effectuées.",
+      "Staff Portal connexion impossible\nINC0100002\nPas accès à MyID, compte annuaire actif et Okta ACTIVE / Unlocked, Eligible for Password Reset with Forgot Password? No\nPERNR 80000103\nUID ALEXM001",
   },
 ];
 
@@ -149,6 +143,24 @@ const CODE_AREAS: ServiceNowCodeArea[] = [
   "knowledge_training",
 ];
 
+const ENTITY_LABELS: Record<string, string> = {
+  incident: "Incident",
+  requester_name: "Demandeur",
+  pernr: "ID CM / PERNR",
+  uid: "UID",
+  phones: "Téléphone(s)",
+  site: "Site / Localisation",
+  location_code: "Code Location",
+  device_id: "Device ID",
+  probe_id: "Sonde ID",
+  tpe_id: "TPE ID",
+  terminal_number: "Terminal",
+  tablet_id: "Tablette ID",
+  lbr: "LBR",
+  transaction_number: "Transaction",
+  amount_eur: "Montant",
+};
+
 function CopyButton({
   text,
   label = "Copier",
@@ -197,9 +209,10 @@ export function ServiceNowWorkspace({ prefill }: ServiceNowWorkspaceProps) {
   const [mapping, setMapping] = useState<MappingSummaryResponse | null>(null);
   const [isImportOpen, setIsImportOpen] = useState(false);
 
+  // AUTO mode is strictly active by default
   const [mode, setMode] = useState<ServiceNowMode>("AUTO");
   const [includeGuided, setIncludeGuided] = useState(false);
-  const [rawNotes, setRawNotes] = useState(PRESETS[2].notes);
+  const [rawNotes, setRawNotes] = useState(PRESETS[0].notes);
   const [showAdvanced, setShowAdvanced] = useState(false);
 
   // Optional manual overrides
@@ -294,7 +307,7 @@ export function ServiceNowWorkspace({ prefill }: ServiceNowWorkspaceProps) {
       setError(
         err instanceof Error
           ? err.message
-          : "Erreur lors de la génération du brouillon ServiceNow."
+          : "Erreur lors de la génération du lien ServiceNow."
       );
     } finally {
       setIsGenerating(false);
@@ -302,7 +315,7 @@ export function ServiceNowWorkspace({ prefill }: ServiceNowWorkspaceProps) {
   };
 
   const handleApplyPreset = (preset: PresetScenario) => {
-    setMode(preset.mode);
+    setMode("AUTO");
     setRawNotes(preset.notes);
     setIncludeGuided(Boolean(preset.includeGuided));
     setAssignmentGroup("");
@@ -332,7 +345,6 @@ export function ServiceNowWorkspace({ prefill }: ServiceNowWorkspaceProps) {
       });
       setMapping(updated);
       setInlineSysIds((prev) => ({ ...prev, [key]: "" }));
-      // Auto-regenerate draft so Polaris URL & g_form script pick up the newly saved sys_id immediately
       const refreshed = await generateServiceNowDraft(buildPayload());
       setDraft(refreshed);
     } catch (err) {
@@ -345,6 +357,8 @@ export function ServiceNowWorkspace({ prefill }: ServiceNowWorkspaceProps) {
       setSavingSysIdKey(null);
     }
   };
+
+  const extractedEntries = Object.entries(draft?.extracted_entities ?? {});
 
   return (
     <div className="space-y-5">
@@ -376,10 +390,10 @@ export function ServiceNowWorkspace({ prefill }: ServiceNowWorkspaceProps) {
         <button
           type="button"
           onClick={() => setIsImportOpen(true)}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-500/40 bg-cyan-500/10 px-3 py-1.5 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/20"
+          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900/80 px-3 py-1.5 text-xs font-medium text-slate-300 transition hover:border-cyan-500/50 hover:text-cyan-200"
         >
-          <Database className="h-3.5 w-3.5" />
-          Importer depuis ServiceNow
+          <Database className="h-3.5 w-3.5 text-cyan-400" />
+          Configurer mapping sys_id
         </button>
       </div>
 
@@ -391,7 +405,7 @@ export function ServiceNowWorkspace({ prefill }: ServiceNowWorkspaceProps) {
       )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* LEFT COLUMN: Raw Notes Input, Mode Selection, Overrides */}
+        {/* LEFT COLUMN: Raw Notes Input, Auto/Manual Mode, Overrides */}
         <div className="space-y-4 lg:col-span-5">
           <div className="rounded-2xl border border-slate-800 bg-[#0f172a]/85 p-5 shadow-xl">
             <div className="flex items-center justify-between">
@@ -399,8 +413,8 @@ export function ServiceNowWorkspace({ prefill }: ServiceNowWorkspaceProps) {
                 <Sparkles className="h-4 w-4 text-cyan-400" />
                 Notes brutes technicien N1/N2
               </h2>
-              <span className="text-[10px] uppercase tracking-wider text-slate-400">
-                4 modes métier
+              <span className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                Lien direct 1 clic
               </span>
             </div>
 
@@ -408,7 +422,7 @@ export function ServiceNowWorkspace({ prefill }: ServiceNowWorkspaceProps) {
             <div className="mt-3 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
               {(
                 [
-                  { id: "AUTO", label: "Auto" },
+                  { id: "AUTO", label: "Auto (Défaut)" },
                   { id: "CLOSURE_N1", label: "Clôture N1" },
                   { id: "ESCALATION_N2", label: "Escalade N2" },
                   { id: "CHASER", label: "Relance INC" },
@@ -418,7 +432,7 @@ export function ServiceNowWorkspace({ prefill }: ServiceNowWorkspaceProps) {
                   key={m.id}
                   type="button"
                   onClick={() => setMode(m.id)}
-                  className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition ${
+                  className={`rounded-lg border px-2 py-1.5 text-[11px] font-semibold transition ${
                     mode === m.id
                       ? "border-cyan-400 bg-cyan-500/20 text-cyan-100"
                       : "border-slate-700/80 bg-slate-900/60 text-slate-400 hover:border-slate-600 hover:text-slate-200"
@@ -432,7 +446,7 @@ export function ServiceNowWorkspace({ prefill }: ServiceNowWorkspaceProps) {
             {/* Quick Realistic Presets */}
             <div className="mt-3">
               <p className="mb-1.5 text-[11px] font-medium text-slate-400">
-                Exemples rapides (synthétiques) :
+                Scénarios rapides (détection automatique) :
               </p>
               <div className="flex flex-wrap gap-1.5">
                 {PRESETS.map((preset) => (
@@ -454,19 +468,19 @@ export function ServiceNowWorkspace({ prefill }: ServiceNowWorkspaceProps) {
                 htmlFor="sn-raw-notes"
                 className="mb-1.5 block text-xs font-medium text-slate-300"
               >
-                Saisissez vos notes brutes (tél, Device ID, site, symptôme, actions faites, INC#)
+                Notes brutes (tél / poste interne, ID CM, Device ID, site, symptôme, actions, INC#)
               </label>
               <textarea
                 id="sn-raw-notes"
-                rows={6}
+                rows={7}
                 value={rawNotes}
                 onChange={(e) => setRawNotes(e.target.value)}
-                placeholder="Ex: Caisse POS-1402-01 (LBR 1402), TPE HS après redémarrage, appelant joignable au 4-55-12..."
+                placeholder="Ex: Poste WKST-PARK-042 très lent signalé au 4-55-12. Nettoyage disque cleanmgr + DISM, redémarrage, résolu N1."
                 className="w-full rounded-xl border border-slate-700/80 bg-slate-950/90 p-3 text-xs leading-relaxed text-slate-100 placeholder-slate-500 focus:border-cyan-500 focus:outline-none"
               />
               <p className="mt-1 text-[10px] text-slate-400">
-                Règle anti-hallucination : en Clôture N1, seules les actions explicitement écrites
-                ci-dessus apparaîtront dans les Close Notes.
+                Zéro script console : tous les champs (groupe, CI, catégorie, description, notes)
+                sont injectés directement dans le lien Polaris double-encodé.
               </p>
             </div>
 
@@ -479,7 +493,7 @@ export function ServiceNowWorkspace({ prefill }: ServiceNowWorkspaceProps) {
                 className="h-3.5 w-3.5 rounded border-slate-600 bg-slate-900 text-cyan-500 focus:ring-cyan-500"
               />
               <Wrench className="h-3.5 w-3.5 text-amber-400" />
-              <span>Inclure une checklist de diagnostic guidé N1 (Edge / net use / GPO / w32tm)</span>
+              <span>Afficher une checklist de diagnostic guidé N1 (Edge / net use / GPO / w32tm)</span>
             </label>
 
             {/* Collapsible ServiceNow Field Overrides */}
@@ -489,7 +503,7 @@ export function ServiceNowWorkspace({ prefill }: ServiceNowWorkspaceProps) {
                 onClick={() => setShowAdvanced((v) => !v)}
                 className="flex w-full items-center justify-between px-3.5 py-2.5 text-xs font-semibold text-slate-300 hover:text-slate-100"
               >
-                <span>Champs ServiceNow / Overrides manuels (optionnel)</span>
+                <span>Overrides manuels des champs ServiceNow (optionnel)</span>
                 {showAdvanced ? (
                   <ChevronUp className="h-4 w-4 text-slate-400" />
                 ) : (
@@ -507,19 +521,19 @@ export function ServiceNowWorkspace({ prefill }: ServiceNowWorkspaceProps) {
                       type="text"
                       value={callerId}
                       onChange={(e) => setCallerId(e.target.value)}
-                      placeholder="Ex: PERNR ou sys_id"
+                      placeholder="Auto-détecté"
                       className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-100 focus:border-cyan-500 focus:outline-none"
                     />
                   </div>
                   <div>
                     <label className="mb-1 block text-[11px] text-slate-400">
-                      Tél / Contact alternatif
+                      Tél / Poste interne
                     </label>
                     <input
                       type="text"
                       value={altContact}
                       onChange={(e) => setAltContact(e.target.value)}
-                      placeholder="Ex: 4-55-12"
+                      placeholder="Auto-détecté"
                       className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-100 focus:border-cyan-500 focus:outline-none"
                     />
                   </div>
@@ -531,7 +545,7 @@ export function ServiceNowWorkspace({ prefill }: ServiceNowWorkspaceProps) {
                       type="text"
                       value={machineName}
                       onChange={(e) => setMachineName(e.target.value)}
-                      placeholder="Ex: WKST-PARK-042"
+                      placeholder="Auto-détecté"
                       className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-100 focus:border-cyan-500 focus:outline-none"
                     />
                   </div>
@@ -554,7 +568,7 @@ export function ServiceNowWorkspace({ prefill }: ServiceNowWorkspaceProps) {
                   </div>
                   <div>
                     <label className="mb-1 block text-[11px] text-slate-400">
-                      Groupe d&apos;escalade (assignment_group)
+                      Groupe (assignment_group)
                     </label>
                     <select
                       value={assignmentGroup}
@@ -706,48 +720,44 @@ export function ServiceNowWorkspace({ prefill }: ServiceNowWorkspaceProps) {
                       </select>
                     </div>
                   </div>
-                  {mode === "CLOSURE_N1" && (
-                    <>
-                      <div>
-                        <label className="mb-1 block text-[11px] text-slate-400">
-                          Close Code
-                        </label>
-                        <select
-                          value={closeCode}
-                          onChange={(e) =>
-                            setCloseCode(e.target.value as ServiceNowCloseCode | "")
-                          }
-                          className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-100"
-                        >
-                          <option value="">Auto</option>
-                          {CLOSE_CODES.map((cc) => (
-                            <option key={cc} value={cc}>
-                              {cc}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                      <div>
-                        <label className="mb-1 block text-[11px] text-slate-400">
-                          Code Area (u_code_area)
-                        </label>
-                        <select
-                          value={codeArea}
-                          onChange={(e) =>
-                            setCodeArea(e.target.value as ServiceNowCodeArea | "")
-                          }
-                          className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-100"
-                        >
-                          <option value="">Auto</option>
-                          {CODE_AREAS.map((ca) => (
-                            <option key={ca} value={ca}>
-                              {ca}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </>
-                  )}
+                  <div>
+                    <label className="mb-1 block text-[11px] text-slate-400">
+                      Close Code (si Clôture N1)
+                    </label>
+                    <select
+                      value={closeCode}
+                      onChange={(e) =>
+                        setCloseCode(e.target.value as ServiceNowCloseCode | "")
+                      }
+                      className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-100"
+                    >
+                      <option value="">Auto</option>
+                      {CLOSE_CODES.map((cc) => (
+                        <option key={cc} value={cc}>
+                          {cc}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] text-slate-400">
+                      Code Area (u_code_area)
+                    </label>
+                    <select
+                      value={codeArea}
+                      onChange={(e) =>
+                        setCodeArea(e.target.value as ServiceNowCodeArea | "")
+                      }
+                      className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-100"
+                    >
+                      <option value="">Auto</option>
+                      {CODE_AREAS.map((ca) => (
+                        <option key={ca} value={ca}>
+                          {ca}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
               )}
             </div>
@@ -756,29 +766,29 @@ export function ServiceNowWorkspace({ prefill }: ServiceNowWorkspaceProps) {
               type="button"
               onClick={handleGenerate}
               disabled={isGenerating || rawNotes.trim().length < 10}
-              className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-600 to-indigo-600 px-4 py-2.5 text-xs font-semibold text-white shadow-lg shadow-cyan-950/50 transition hover:from-cyan-500 hover:to-indigo-500 disabled:opacity-50"
+              className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-cyan-600 px-4 py-2.5 text-xs font-semibold text-white shadow-lg shadow-emerald-950/50 transition hover:from-emerald-500 hover:to-cyan-500 disabled:opacity-50"
             >
               {isGenerating ? (
                 <>
                   <RefreshCw className="h-4 w-4 animate-spin" />
-                  Génération en cours...
+                  Analyse &amp; génération du lien...
                 </>
               ) : (
                 <>
                   <Play className="h-4 w-4" />
-                  Générer Ticket ServiceNow + Lien Polaris + Script g_form
+                  Générer le ticket &amp; le lien direct ServiceNow
                 </>
               )}
             </button>
           </div>
         </div>
 
-        {/* RIGHT COLUMN: Polaris Link, Missing sys_id Inline Editor, g_form Script, Ticket Content */}
+        {/* RIGHT COLUMN: 1-Click Direct Polaris Link, Extracted Entities, Missing sys_id, Copyable Cards */}
         <div className="space-y-4 lg:col-span-7">
           {draft ? (
             <>
-              {/* 1. Polaris Clickable URL Card */}
-              <div className="rounded-2xl border border-cyan-500/30 bg-[#0f172a]/90 p-5 shadow-xl">
+              {/* 1. Primary 1-Click Direct Polaris Action Card */}
+              <div className="rounded-2xl border border-emerald-500/40 bg-[#0f172a]/95 p-5 shadow-xl">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="rounded-lg border border-cyan-500/40 bg-cyan-500/15 px-2.5 py-1 text-[11px] font-bold text-cyan-200">
@@ -799,36 +809,50 @@ export function ServiceNowWorkspace({ prefill }: ServiceNowWorkspaceProps) {
                           : "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
                       }`}
                     >
-                      URL : {draft.url_length} / 1800 car.
+                      URL : {draft.url_length} / {draft.max_url_length || 4200} car.
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    <CopyButton text={draft.polaris_url} label="Copier l'URL" />
-                    <a
-                      href={draft.polaris_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-500"
-                    >
-                      <ExternalLink className="h-3.5 w-3.5" />
-                      {draft.detected_mode === "CHASER" &&
-                      draft.existing_incident_number
-                        ? `Ouvrir ${draft.existing_incident_number} dans ServiceNow`
-                        : "Ouvrir nouveau ticket ServiceNow (Polaris)"}
-                    </a>
-                  </div>
+                  <CopyButton text={draft.polaris_url} label="Copier l'URL" />
                 </div>
+
+                {/* Primary CTA Row */}
+                <div className="mt-4 flex flex-wrap items-center gap-2.5">
+                  <a
+                    href={draft.polaris_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-emerald-950/50 transition hover:bg-emerald-500"
+                  >
+                    <ExternalLink className="h-4 w-4 shrink-0" />
+                    {draft.detected_mode === "CHASER" &&
+                    draft.existing_incident_number
+                      ? `Ouvrir ${draft.existing_incident_number} dans ServiceNow`
+                      : "Ouvrir le ticket pré-rempli dans ServiceNow"}
+                  </a>
+
+                  {draft.detected_mode === "CHASER" && (
+                    <CopyButton
+                      text={draft.work_notes}
+                      label="Copier la Note de relance (Work Note)"
+                      className="border-amber-500/50 bg-amber-500/15 px-4 py-3 text-xs font-semibold text-amber-100 hover:bg-amber-500/25"
+                    />
+                  )}
+                </div>
+
+                <p className="mt-2.5 flex items-center gap-1.5 text-[10px] text-emerald-300/90">
+                  <Lock className="h-3 w-3 shrink-0" />
+                  Lien Polaris double-encodé prêt à l&apos;emploi (zéro script F12, zéro token,
+                  relecture et sauvegarde manuelles dans ServiceNow).
+                </p>
 
                 {draft.url_truncated_long_fields && (
                   <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-[11px] text-amber-200">
                     <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
                     <p>
-                      <strong>URL optimisée (&gt; 1 800 car. évité) :</strong> les champs longs (
-                      <code>{draft.excluded_url_fields.join(", ")}</code>) ont été exclus de
-                      l&apos;URL Polaris. Utilisez le bouton{" "}
-                      <strong>« Copier le script console »</strong> ci-dessous pour les injecter
-                      en 1 clic via <code>g_form</code>.
+                      <strong>URL ajustée (&gt; {draft.max_url_length || 4200} car.) :</strong>{" "}
+                      <code>{draft.excluded_url_fields.join(", ")}</code>. Utilisez les boutons
+                      « Copier » ci-dessous si vous souhaitez coller le texte intégral.
                     </p>
                   </div>
                 )}
@@ -842,7 +866,7 @@ export function ServiceNowWorkspace({ prefill }: ServiceNowWorkspaceProps) {
                     </p>
                     {draft.resolved_sys_ids.assignment_group && (
                       <p className="truncate font-mono text-[9px] text-emerald-400">
-                        sys_id: {draft.resolved_sys_ids.assignment_group}
+                        sys_id ok
                       </p>
                     )}
                   </div>
@@ -853,13 +877,13 @@ export function ServiceNowWorkspace({ prefill }: ServiceNowWorkspaceProps) {
                     </p>
                     {draft.resolved_sys_ids.cmdb_ci && (
                       <p className="truncate font-mono text-[9px] text-emerald-400">
-                        sys_id: {draft.resolved_sys_ids.cmdb_ci}
+                        sys_id ok
                       </p>
                     )}
                   </div>
                   <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-2.5">
                     <p className="text-[10px] text-slate-400">Category / Subcategory</p>
-                    <p className="mt-0.5 font-mono font-semibold text-slate-200">
+                    <p className="mt-0.5 truncate font-mono font-semibold text-slate-200">
                       {draft.fields.category} / {draft.fields.subcategory || "—"}
                     </p>
                     <p className="text-[10px] text-slate-400">
@@ -867,6 +891,22 @@ export function ServiceNowWorkspace({ prefill }: ServiceNowWorkspaceProps) {
                     </p>
                   </div>
                 </div>
+
+                {/* Extracted Entities Pills */}
+                {extractedEntries.length > 0 && (
+                  <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-slate-800/80 pt-3">
+                    <Tag className="h-3.5 w-3.5 text-slate-400" />
+                    {extractedEntries.map(([k, v]) => (
+                      <span
+                        key={k}
+                        className="rounded-md border border-slate-700/80 bg-slate-900 px-2 py-0.5 text-[10px] text-slate-300"
+                      >
+                        <strong className="text-slate-400">{ENTITY_LABELS[k] ?? k} :</strong>{" "}
+                        <span className="font-mono text-cyan-200">{v}</span>
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* 2. Missing sys_id Warnings with Inline Quick Save */}
@@ -879,9 +919,8 @@ export function ServiceNowWorkspace({ prefill }: ServiceNowWorkspaceProps) {
                     </span>
                   </div>
                   <p className="mt-1 text-[11px] text-amber-200/80">
-                    Renseignez le sys_id (32 caractères hex) directement ici pour mettre à jour{" "}
-                    <code>config/servicenow_mapping.json</code> et régénérer automatiquement le
-                    lien Polaris :
+                    Saisissez le sys_id (32 caractères hex) ici pour l&apos;enregistrer dans{" "}
+                    <code>config/servicenow_mapping.json</code> et mettre à jour le lien direct :
                   </p>
                   <div className="mt-3 space-y-2">
                     {draft.missing_sys_ids.map((warn) => {
@@ -930,33 +969,7 @@ export function ServiceNowWorkspace({ prefill }: ServiceNowWorkspaceProps) {
                 </div>
               )}
 
-              {/* 3. Shadow-DOM Polaris g_form Auto-Fill Script */}
-              <div className="rounded-2xl border border-slate-800 bg-[#0f172a]/90 p-5 shadow-xl">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h3 className="flex items-center gap-2 text-xs font-semibold text-slate-100">
-                      <Code2 className="h-4 w-4 text-indigo-400" />
-                      Script console d&apos;auto-remplissage{" "}
-                      <code className="text-indigo-300">g_form</code> (Polaris Shadow-DOM)
-                    </h3>
-                    <p className="mt-0.5 flex items-center gap-1 text-[10px] text-emerald-300">
-                      <Lock className="h-3 w-3" />
-                      Aucun auto-save / submit · Aucun token de session · Validation manuelle
-                      obligatoire
-                    </p>
-                  </div>
-                  <CopyButton
-                    text={draft.gform_script}
-                    label="Copier le script console"
-                    className="border-indigo-500/40 bg-indigo-500/15 text-indigo-100 hover:bg-indigo-500/25"
-                  />
-                </div>
-                <pre className="mt-3 max-h-52 overflow-auto rounded-xl border border-slate-800 bg-slate-950 p-3 font-mono text-[11px] leading-relaxed text-slate-300">
-                  {draft.gform_script}
-                </pre>
-              </div>
-
-              {/* 4. Structured Content Cards */}
+              {/* 3. Structured Content Cards (Fallback 1-click Copy — ZERO console script) */}
               <div className="space-y-3">
                 {/* Short Description EN */}
                 <div className="rounded-2xl border border-slate-800 bg-[#0f172a]/85 p-4">
@@ -964,7 +977,7 @@ export function ServiceNowWorkspace({ prefill }: ServiceNowWorkspaceProps) {
                     <span className="text-xs font-semibold text-slate-200">
                       Short Description (EN)
                     </span>
-                    <CopyButton text={draft.short_description_en} />
+                    <CopyButton text={draft.short_description_en} label="Copier Short Desc" />
                   </div>
                   <p className="mt-2 rounded-lg border border-slate-800 bg-slate-950/90 px-3 py-2 font-mono text-xs text-cyan-200">
                     {draft.short_description_en}
@@ -976,9 +989,9 @@ export function ServiceNowWorkspace({ prefill }: ServiceNowWorkspaceProps) {
                   <div className="flex items-center justify-between">
                     <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-200">
                       <FileText className="h-3.5 w-3.5 text-cyan-400" />
-                      Description structurée (FR)
+                      Description structurée (FR — injectée dans le lien)
                     </span>
-                    <CopyButton text={draft.structured_ticket_fr} />
+                    <CopyButton text={draft.structured_ticket_fr} label="Copier Description" />
                   </div>
                   <pre className="mt-2 whitespace-pre-wrap rounded-xl border border-slate-800 bg-slate-950/90 p-3 font-sans text-xs leading-relaxed text-slate-200">
                     {draft.structured_ticket_fr}
@@ -989,9 +1002,11 @@ export function ServiceNowWorkspace({ prefill }: ServiceNowWorkspaceProps) {
                 <div className="rounded-2xl border border-slate-800 bg-[#0f172a]/85 p-4">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold text-slate-200">
-                      Work Note ({draft.work_notes_language})
+                      {draft.detected_mode === "CHASER"
+                        ? `Note de relance / Work Note (${draft.work_notes_language})`
+                        : `Work Note (${draft.work_notes_language})`}
                     </span>
-                    <CopyButton text={draft.work_notes} />
+                    <CopyButton text={draft.work_notes} label="Copier Work Note" />
                   </div>
                   <pre className="mt-2 whitespace-pre-wrap rounded-xl border border-slate-800 bg-slate-950/90 p-3 font-sans text-xs leading-relaxed text-slate-200">
                     {draft.work_notes}
@@ -1005,7 +1020,7 @@ export function ServiceNowWorkspace({ prefill }: ServiceNowWorkspaceProps) {
                       <div className="flex items-center gap-2">
                         <ClipboardCheck className="h-4 w-4 text-emerald-400" />
                         <span className="text-xs font-semibold text-emerald-200">
-                          Clôture N1 — Close Notes (EN)
+                          Clôture N1 — Close Notes (EN — injectées dans le lien)
                         </span>
                         {draft.fields.close_code && (
                           <span className="rounded-md border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-200">
@@ -1018,7 +1033,7 @@ export function ServiceNowWorkspace({ prefill }: ServiceNowWorkspaceProps) {
                           </span>
                         )}
                       </div>
-                      <CopyButton text={draft.close_notes_en} />
+                      <CopyButton text={draft.close_notes_en} label="Copier Close Notes" />
                     </div>
                     <p className="mt-2 rounded-xl border border-emerald-500/20 bg-slate-950/80 p-3 text-xs leading-relaxed text-emerald-100">
                       {draft.close_notes_en}
@@ -1058,16 +1073,17 @@ export function ServiceNowWorkspace({ prefill }: ServiceNowWorkspaceProps) {
             </>
           ) : (
             <div className="flex min-h-[480px] flex-col items-center justify-center rounded-2xl border border-dashed border-slate-800 bg-[#0f172a]/50 p-10 text-center">
-              <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-cyan-500/30 bg-cyan-500/10 text-cyan-400">
+              <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-400">
                 <ExternalLink className="h-7 w-7" />
               </div>
               <h3 className="mt-4 text-base font-semibold text-slate-100">
-                Générateur ServiceNow Polaris &amp; Script g_form
+                Lien direct ServiceNow Polaris (1 clic, sans script F12)
               </h3>
               <p className="mt-2 max-w-md text-xs leading-relaxed text-slate-400">
-                Collez vos notes brutes à gauche (ou choisissez un scénario Clôture N1, Escalade N2
-                ou Relance CHASER) pour obtenir instantanément le lien Polaris pré-rempli, le
-                script Shadow-DOM <code>g_form</code> et les notes prêtes à coller.
+                Saisissez vos notes brutes à gauche (tél, ID CM, Device ID, site, symptôme,
+                actions faites ou n° INC) : le mode (<code>CLOSURE_N1</code>,{" "}
+                <code>ESCALATION_N2</code> ou <code>CHASER</code>), le groupe, le CI et le lien
+                ServiceNow complet pré-rempli sont générés automatiquement.
               </p>
             </div>
           )}

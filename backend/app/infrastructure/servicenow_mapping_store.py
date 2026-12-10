@@ -16,10 +16,35 @@ from app.domain.servicenow_models import (
 )
 
 _SYS_ID_PATTERN = re.compile(r"^[0-9a-fA-F]{32}$")
+_SWITCH_CI_PATTERN = re.compile(r"^sw-[a-z0-9]+-\d+", re.IGNORECASE)
+
+# Parasitic / non-incident categories exported from ServiceNow sys_choice that must be ignored
+_IGNORED_CATEGORIES: frozenset[str] = frozenset(
+    {
+        "vz ebonding",
+        "service-now it",
+        "sfdc case",
+    }
+)
+
+# Canonical role -> regex patterns for resilient group lookup even when group_aliases is absent
+_CANONICAL_GROUP_PATTERNS: dict[str, tuple[re.Pattern[str], ...]] = {
+    "csc-servicedesk-fo": (re.compile(r"^csc-[a-z0-9_-]+-fo$", re.IGNORECASE),),
+    "csc-servicedesk-bo": (re.compile(r"^csc-[a-z0-9_-]+-bo$", re.IGNORECASE),),
+    "euc-field-ops": (re.compile(r"^euc-field-ops$", re.IGNORECASE),),
+    "euc-workstation-l2": (re.compile(r"^euc-workstation-l2$", re.IGNORECASE),),
+    "app-food-safety": (re.compile(r"^app-(?:[a-z0-9_-]+-)?food-safety$", re.IGNORECASE),),
+    "app-pos-support": (
+        re.compile(r"^app-[a-z0-9_-]+-support-pos$", re.IGNORECASE),
+        re.compile(r"^app-pos-support$", re.IGNORECASE),
+    ),
+    "app-global-portal": (re.compile(r"^app-global-portal$", re.IGNORECASE),),
+    "ops-messaging-mcss": (re.compile(r"^ops-[a-z0-9_-]+-mcss$", re.IGNORECASE),),
+}
 
 _READONLY_EXTRACTOR_SCRIPT = r"""// ServiceNow Read-Only Mapping Extractor (Polaris / Next Experience)
-// SECURITY: Strictly read-only. Does NOT access g_ck, cookies, passwords, or modify records.
-// Run in DevTools Console while viewing an Incident form or list, then copy the JSON output.
+// SECURITY: Strictly read-only. Does NOT access session tokens, cookies, passwords, or modify records.
+// Run once in DevTools Console while viewing an Incident form, then copy the JSON output into the Import modal.
 (() => {
   function findFormFrame(root) {
     if (!root) return null;
@@ -68,7 +93,7 @@ _READONLY_EXTRACTOR_SCRIPT = r"""// ServiceNow Read-Only Mapping Extractor (Pola
         .map((o) => ({ value: o.value, label: (o.text || o.label || o.value).trim() }));
     }
   } else {
-    console.warn('[ITSM Guard] Open an Incident form in ServiceNow to extract g_form references.');
+    console.warn('[ITSM Guard] Open an Incident form in ServiceNow to extract reference sys_ids.');
   }
 
   const json = JSON.stringify(out, null, 2);
@@ -88,6 +113,11 @@ def is_valid_sys_id(value: str) -> bool:
     return bool(_SYS_ID_PATTERN.fullmatch(value.strip()))
 
 
+def is_individual_switch_ci(name: str) -> bool:
+    """Return True for individual network switch CIs (^sw-<site>-<id>) that must never be auto-selected."""
+    return bool(_SWITCH_CI_PATTERN.match(name.strip()))
+
+
 class ServiceNowMappingStore:
     """Manages local editable `config/servicenow_mapping.json` with safe example fallback."""
 
@@ -104,7 +134,7 @@ class ServiceNowMappingStore:
         self.reload()
 
     def reload(self) -> None:
-        """Load local mapping JSON, falling back to the example template if local does not exist."""
+        """Load local mapping JSON, filtering parasitic categories and cleaning keys."""
         source = self._local_path if self._local_path.exists() else self._example_path
         if source.exists():
             raw = json.loads(source.read_text(encoding="utf-8"))
@@ -120,10 +150,27 @@ class ServiceNowMappingStore:
                 ),
                 "u_support_level": str(raw.get("defaults", {}).get("u_support_level", "Level 1")),
                 "contact_type": str(raw.get("defaults", {}).get("contact_type", "phone")),
+                "requester_label": str(
+                    raw.get("defaults", {}).get("requester_label", "Staff Member")
+                ),
             },
             "assignment_groups": self._clean_dict(raw.get("assignment_groups", {})),
             "cmdb_cis": self._clean_dict(raw.get("cmdb_cis", {})),
             "locations": self._clean_dict(raw.get("locations", {})),
+            "locations_details": raw.get("locations_details", {})
+            if isinstance(raw.get("locations_details"), dict)
+            else {},
+            "location_aliases": self._clean_dict(raw.get("location_aliases", {})),
+            "auth_keywords": [
+                str(x).strip().lower()
+                for x in raw.get("auth_keywords", [])
+                if str(x).strip()
+            ],
+            "portal_app_keywords": [
+                str(x).strip().lower()
+                for x in raw.get("portal_app_keywords", [])
+                if str(x).strip()
+            ],
             "technology_codes": self._clean_dict(raw.get("technology_codes", {})),
             "sub_technology_codes": self._clean_dict(raw.get("sub_technology_codes", {})),
             "group_aliases": self._clean_dict(raw.get("group_aliases", {})),
@@ -149,6 +196,9 @@ class ServiceNowMappingStore:
             return {}
         cleaned: dict[str, list[dict[str, str]]] = {}
         for cat, items in raw.items():
+            cat_key = str(cat).strip().lower()
+            if not cat_key or cat_key in _IGNORED_CATEGORIES:
+                continue
             if not isinstance(items, list):
                 continue
             entries: list[dict[str, str]] = []
@@ -160,7 +210,8 @@ class ServiceNowMappingStore:
                     if val and val not in seen:
                         entries.append({"value": val, "label": lbl})
                         seen.add(val)
-            cleaned[str(cat).strip().lower()] = entries
+            if entries:
+                cleaned[cat_key] = entries
         return cleaned
 
     def _persist(self) -> None:
@@ -184,8 +235,16 @@ class ServiceNowMappingStore:
     def defaults(self) -> dict[str, str]:
         return dict(self._data.get("defaults", {}))
 
+    @property
+    def auth_keywords(self) -> tuple[str, ...]:
+        return tuple(self._data.get("auth_keywords", ()))
+
+    @property
+    def portal_app_keywords(self) -> tuple[str, ...]:
+        return tuple(self._data.get("portal_app_keywords", ()))
+
     def resolve_alias(self, section: MappingSection, raw_name: str) -> str:
-        """Resolve optional local alias (e.g. canonical KB group -> local ServiceNow group)."""
+        """Resolve local alias or canonical role pattern (e.g. canonical role -> instance group)."""
         cleaned = raw_name.strip()
         if not cleaned:
             return ""
@@ -194,18 +253,44 @@ class ServiceNowMappingStore:
             if section == "assignment_groups"
             else self._data.get("ci_aliases", {})
             if section == "cmdb_cis"
+            else self._data.get("location_aliases", {})
+            if section == "locations"
             else {}
         )
         for src, dst in alias_map.items():
             if src.lower() == cleaned.lower():
                 return dst
+
+        if section == "assignment_groups":
+            bucket: dict[str, str] = self._data.get("assignment_groups", {})
+            # Exact match first
+            for existing in bucket:
+                if existing.lower() == cleaned.lower():
+                    return existing
+            # Canonical pattern fallback (resilient even without group_aliases in local JSON)
+            patterns = _CANONICAL_GROUP_PATTERNS.get(cleaned.lower(), ())
+            for pat in patterns:
+                for existing in bucket:
+                    if pat.match(existing):
+                        return existing
+
         return cleaned
 
-    def lookup_sys_id(self, section: MappingSection, name: str) -> tuple[str, str]:
+    def lookup_sys_id(
+        self,
+        section: MappingSection,
+        name: str,
+        *,
+        allow_switch_ci: bool = True,
+    ) -> tuple[str, str]:
         """Return (canonical_display_name, sys_id_or_empty) using alias + case-insensitive matching."""
         resolved_name = self.resolve_alias(section, name)
         if not resolved_name:
             return "", ""
+
+        if section == "cmdb_cis" and not allow_switch_ci and is_individual_switch_ci(resolved_name):
+            return "", ""
+
         bucket: dict[str, str] = self._data.get(section, {})
         if resolved_name in bucket:
             return resolved_name, bucket[resolved_name]
@@ -213,10 +298,53 @@ class ServiceNowMappingStore:
         for key, val in bucket.items():
             if key.lower() == lower_target:
                 return key, val
+
+        # Also check locations_details (e.g. human-readable site name -> code/sys_id)
+        if section == "locations":
+            details = self._data.get("locations_details", {})
+            if isinstance(details, dict):
+                for code, meta in details.items():
+                    if isinstance(meta, dict):
+                        candidates = [
+                            str(meta.get("name", "")),
+                            str(meta.get("full_name", "")),
+                            str(meta.get("street", "")),
+                            str(meta.get("label", "")),
+                        ]
+                        if any(c and lower_target in c.lower() for c in candidates):
+                            sys_id = str(meta.get("sys_id", "")).strip() or bucket.get(code, "")
+                            return code, sys_id
         return resolved_name, ""
 
+    def find_location_in_text(self, text: str) -> tuple[str, str]:
+        """Search locations, location_aliases, and locations_details for a site mentioned in raw notes."""
+        text_lower = text.lower()
+        # 1. Exact location code token in text (e.g. R_DH0001, P_DPD003)
+        for code, sys_id in self._data.get("locations", {}).items():
+            if re.search(rf"\b{re.escape(code)}\b", text, re.IGNORECASE):
+                return code, sys_id
+
+        # 2. Local location_aliases (e.g. "grand hotel" -> "R_GH0001")
+        for alias, target_code in self._data.get("location_aliases", {}).items():
+            if alias.lower() in text_lower:
+                return self.lookup_sys_id("locations", target_code)
+
+        # 3. locations_details human-readable metadata if imported
+        details = self._data.get("locations_details", {})
+        if isinstance(details, dict):
+            for code, meta in details.items():
+                if not isinstance(meta, dict):
+                    continue
+                for field in ("name", "full_name", "label"):
+                    val = str(meta.get(field, "")).strip()
+                    if len(val) >= 4 and val.lower() in text_lower:
+                        sys_id = str(meta.get("sys_id", "")).strip() or self._data["locations"].get(code, "")
+                        return code, sys_id
+
+        return "", ""
+
     def resolve_subcategory_value(self, category: str, desired: str) -> str:
-        """Match desired subcategory against the instance's actual choice list (handles quirks like 'authenication')."""
+        """Match desired subcategory against the instance's exact choice list (e.g. 'authenication')."""
         options = self._data.get("subcategories_by_category", {}).get(category.lower(), [])
         if not options:
             return desired.strip().lower()
@@ -238,6 +366,13 @@ class ServiceNowMappingStore:
         subcats = {
             cat: [SubcategoryChoice(**item) for item in items]
             for cat, items in self._data.get("subcategories_by_category", {}).items()
+            if cat.lower() not in _IGNORED_CATEGORIES
+        }
+        # Expose non-switch CIs cleanly for UI dropdowns
+        filtered_cis = {
+            k: v
+            for k, v in sorted(self._data["cmdb_cis"].items())
+            if not is_individual_switch_ci(k)
         }
         return MappingSummaryResponse(
             using_local_config=self.using_local_config,
@@ -245,14 +380,14 @@ class ServiceNowMappingStore:
             defaults=self.defaults,
             counts={
                 "assignment_groups": len(self._data["assignment_groups"]),
-                "cmdb_cis": len(self._data["cmdb_cis"]),
+                "cmdb_cis": len(filtered_cis),
                 "locations": len(self._data["locations"]),
                 "technology_codes": len(self._data["technology_codes"]),
                 "sub_technology_codes": len(self._data["sub_technology_codes"]),
                 "subcategories_categories": len(subcats),
             },
             assignment_groups=dict(sorted(self._data["assignment_groups"].items())),
-            cmdb_cis=dict(sorted(self._data["cmdb_cis"].items())),
+            cmdb_cis=filtered_cis,
             locations=dict(sorted(self._data["locations"].items())),
             technology_codes=dict(sorted(self._data["technology_codes"].items())),
             sub_technology_codes=dict(sorted(self._data["sub_technology_codes"].items())),
@@ -278,13 +413,14 @@ class ServiceNowMappingStore:
                 val = raw_val.strip()
                 if not key:
                     continue
-                # Preserve existing non-empty sys_id if incoming value is empty
                 if not val and bucket.get(key):
                     continue
                 bucket[key] = val
 
         for cat, choices in payload.subcategories_by_category.items():
             cat_key = cat.strip().lower()
+            if not cat_key or cat_key in _IGNORED_CATEGORIES:
+                continue
             existing = {
                 item["value"]: item
                 for item in self._data["subcategories_by_category"].get(cat_key, [])

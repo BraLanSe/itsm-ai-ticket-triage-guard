@@ -7,15 +7,17 @@
     "contact_type": "phone"
   },
   "assignment_groups": {
+    "csc-servicedesk-fo": "",
+    "csc-servicedesk-bo": "",
     "euc-field-ops": "",
-    "euc-servicedesk-n1": "",
+    "euc-workstation-l2": "",
     "euc-iam-security": "",
-    "euc-workstation": "",
     "euc-onsite-support": "",
     "app-pos-support": "",
     "app-monetique-support": "",
     "app-food-safety": "",
     "app-hotel-systems": "",
+    "app-global-portal": "",
     "ops-network": "",
     "ops-datacenter-itoc": "",
     "ops-messaging-mcss": "",
@@ -27,67 +29,75 @@
     "000000-BUREAUTIQUE": "",
     "000000-MOBILE": "",
     "MyID": "",
-    "Printer (Generic)": "",
-    "ParkOps REVELATION": "",
-    "ParkOps Active Directory": ""
+    "Okta - DSS": "",
+    "Outlook 365 Automation": "",
+    "Printer (Generic)": ""
   },
   "locations": {},
+  "locations_details": {},
+  "location_aliases": {},
   "technology_codes": {},
   "sub_technology_codes": {},
   "group_aliases": {},
   "ci_aliases": {},
   "subcategories_by_category": {
     "access": [
-      { "value": "authenication", "label": "Authentication" },
-      { "value": "application", "label": "Application" },
-      { "value": "unauthorized", "label": "Unauthorized" },
-      { "value": "software", "label": "Software" }
+      { "value": "security_authentication_login", "label": "Security Authentication / Login" },
+      { "value": "network_connectivity", "label": "Network Connectivity" },
+      { "value": "data_missing_or_corrupt", "label": "Data (Missing or Corrupt)" },
+      { "value": "software", "label": "Software" },
+      { "value": "hardware", "label": "Hardware" }
     ],
     "hardware": [
-      { "value": "peripheral", "label": "Peripheral" },
-      { "value": "component", "label": "Component" },
-      { "value": "hardware", "label": "Hardware" },
-      { "value": "monitor", "label": "Monitor" },
       { "value": "disk", "label": "Disk" },
+      { "value": "monitor", "label": "Monitor" },
       { "value": "keyboard", "label": "Keyboard" },
       { "value": "mouse", "label": "Mouse" },
+      { "value": "memory", "label": "Memory" },
       { "value": "cpu", "label": "CPU" }
     ],
     "repair": [
       { "value": "hardware", "label": "Hardware" },
-      { "value": "software", "label": "Software" },
       { "value": "peripheral", "label": "Peripheral" },
-      { "value": "component", "label": "Component" },
-      { "value": "connectivity", "label": "Connectivity" }
-    ],
-    "errormessage": [
       { "value": "application", "label": "Application" },
       { "value": "software", "label": "Software" },
-      { "value": "data", "label": "Data" },
+      { "value": "component", "label": "Component" },
+      { "value": "connectivity", "label": "Connectivity" },
       { "value": "authenication", "label": "Authentication" }
     ],
+    "errormessage": [
+      { "value": "software", "label": "Software" },
+      { "value": "network_connectivity", "label": "Network Connectivity" },
+      { "value": "hardware", "label": "Hardware" },
+      { "value": "security", "label": "Security" },
+      { "value": "storage", "label": "Storage" },
+      { "value": "job_failure", "label": "Job Failure" }
+    ],
     "performance": [
-      { "value": "performance", "label": "Performance" },
-      { "value": "connectivity", "label": "Connectivity" },
-      { "value": "application", "label": "Application" },
-      { "value": "hardware", "label": "Hardware" }
+      { "value": "degraded", "label": "Degraded" },
+      { "value": "function_not_working", "label": "Function Not Working" },
+      { "value": "offline", "label": "Offline" },
+      { "value": "functionality", "label": "Functionality" }
     ],
     "security": [
-      { "value": "unauthorized", "label": "Unauthorized" },
       { "value": "alert", "label": "Alert" },
+      { "value": "unauthorized", "label": "Unauthorized" },
       { "value": "authenication", "label": "Authentication" },
       { "value": "data", "label": "Data" }
     ],
     "check": [
-      { "value": "availability", "label": "Availability" },
       { "value": "functionality", "label": "Functionality" },
+      { "value": "availability", "label": "Availability" },
       { "value": "data", "label": "Data" },
-      { "value": "connectivity", "label": "Connectivity" }
+      { "value": "connectivity", "label": "Connectivity" },
+      { "value": "alert", "label": "Alert" }
     ],
     "install": [
       { "value": "software", "label": "Software" },
       { "value": "hardware", "label": "Hardware" },
-      { "value": "application", "label": "Application" }
+      { "value": "application", "label": "Application" },
+      { "value": "peripheral", "label": "Peripheral" },
+      { "value": "authenication", "label": "Authentication" }
     ],
     "update": [
       { "value": "patch", "label": "Patch" },
