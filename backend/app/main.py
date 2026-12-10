@@ -67,7 +67,10 @@ def _wire_dependencies(app: FastAPI, settings: Settings) -> None:
         example_path=settings.servicenow_example_path,
         base_url_override=settings.servicenow_base_url,
     )
-    servicenow_service = ServiceNowTicketService(mapping_store=servicenow_mapping_store)
+    servicenow_service = ServiceNowTicketService(
+        mapping_store=servicenow_mapping_store,
+        llm_adapter=llm_adapter,
+    )
 
     app.state.settings = settings
     app.state.sanitizer = sanitizer

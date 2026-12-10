@@ -95,6 +95,31 @@ class GuidedDiagnosticItem(BaseModel):
     purpose: str
 
 
+class ParsedTicketFields(BaseModel):
+    """Structured fields sorted and cleaned from raw technician notes (Stage 1 of pipeline)."""
+
+    caller_name: str = ""
+    cm_id: str = ""
+    uid: str = ""
+    sap_user: str = ""
+    phone: str = ""
+    site: str = ""
+    zone: str = ""
+    location_code: str = ""
+    device_id: str = ""
+    tpe_id: str = ""
+    terminal_number: str = ""
+    tablet_id: str = ""
+    probe_id: str = ""
+    incident_number: str | None = None
+    transaction_ref: str = ""
+    symptom_cleaned: str = ""
+    actions_done: list[str] = Field(default_factory=list)
+    resolution_status: Literal["CLOSURE_N1", "ESCALATION_N2", "CHASER", "GUIDED_DIAGNOSTIC"] = (
+        "ESCALATION_N2"
+    )
+
+
 class ServiceNowDraftRequest(BaseModel):
     """Raw technician notes and optional manual overrides to build a ServiceNow draft."""
 
@@ -166,12 +191,15 @@ class ServiceNowIncidentFields(BaseModel):
 
 
 class ServiceNowDraftResponse(BaseModel):
-    """Complete ServiceNow draft package: structured fields, Polaris URL, and Shadow-DOM g_form script."""
+    """Complete ServiceNow draft package: parsed fields, language-aligned prose, and direct Polaris URL."""
 
     detected_mode: Literal["CLOSURE_N1", "ESCALATION_N2", "CHASER", "GUIDED_DIAGNOSTIC"]
+    ticket_language: Literal["fr", "en"] = "fr"
+    refinement_source: Literal["llm", "deterministic"] = "deterministic"
     existing_incident_number: str | None = None
     instance_url: str
     fields: ServiceNowIncidentFields
+    parsed_fields: ParsedTicketFields = Field(default_factory=ParsedTicketFields)
     resolved_sys_ids: dict[str, str] = Field(default_factory=dict)
     missing_sys_ids: list[MissingSysIdWarning] = Field(default_factory=list)
     structured_ticket_fr: str
@@ -180,8 +208,9 @@ class ServiceNowDraftResponse(BaseModel):
     close_notes_en: str = ""
     work_notes_language: Literal["FR", "EN"] = "FR"
     polaris_url: str
+    nav_to_url: str = ""
     url_length: int = Field(..., ge=1)
-    max_url_length: int = Field(default=4200, ge=1)
+    max_url_length: int = Field(default=2000, ge=1)
     url_truncated_long_fields: bool = False
     excluded_url_fields: list[str] = Field(default_factory=list)
     extracted_entities: dict[str, str] = Field(default_factory=dict)

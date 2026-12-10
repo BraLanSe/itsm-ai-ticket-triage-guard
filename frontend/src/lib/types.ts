@@ -255,11 +255,35 @@ export interface ServiceNowIncidentFields {
   u_code_area: ServiceNowCodeArea | null;
 }
 
+export interface ParsedTicketFields {
+  caller_name: string;
+  cm_id: string;
+  uid: string;
+  sap_user: string;
+  phone: string;
+  site: string;
+  zone: string;
+  location_code: string;
+  device_id: string;
+  tpe_id: string;
+  terminal_number: string;
+  tablet_id: string;
+  probe_id: string;
+  incident_number: string | null;
+  transaction_ref: string;
+  symptom_cleaned: string;
+  actions_done: string[];
+  resolution_status: "CLOSURE_N1" | "ESCALATION_N2" | "CHASER" | "GUIDED_DIAGNOSTIC";
+}
+
 export interface ServiceNowDraftResponse {
   detected_mode: "CLOSURE_N1" | "ESCALATION_N2" | "CHASER" | "GUIDED_DIAGNOSTIC";
+  ticket_language: "fr" | "en";
+  refinement_source: "llm" | "deterministic";
   existing_incident_number: string | null;
   instance_url: string;
   fields: ServiceNowIncidentFields;
+  parsed_fields: ParsedTicketFields;
   resolved_sys_ids: Record<string, string>;
   missing_sys_ids: MissingSysIdWarning[];
   structured_ticket_fr: string;
@@ -268,6 +292,7 @@ export interface ServiceNowDraftResponse {
   close_notes_en: string;
   work_notes_language: "FR" | "EN";
   polaris_url: string;
+  nav_to_url: string;
   url_length: number;
   max_url_length: number;
   url_truncated_long_fields: boolean;

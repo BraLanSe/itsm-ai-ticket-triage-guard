@@ -496,3 +496,93 @@ class OllamaTriageAdapter:
                     )
                 )
         return commands[:4]
+
+    async def refine_servicenow_draft(
+        self,
+        *,
+        raw_notes: str,
+        target_language: str,
+        mode: str,
+        parsed_fields: dict[str, object],
+        baseline_draft: dict[str, str],
+    ) -> dict[str, str] | None:
+        """Optionally polish ServiceNow prose via local Ollama with strict anti-hallucination JSON rules.
+
+        Returns None immediately when Ollama is offline or produces invalid JSON so callers
+        seamlessly keep the deterministic spell-checked draft.
+        """
+        lang_name = "ENGLISH" if target_language == "en" else "FRENCH"
+        system_prompt = (
+            "You are a Senior IT Service Desk Editor preparing a ServiceNow Incident draft.\n"
+            f"STRICT LANGUAGE RULE: Write ALL values in professional, natural, typo-free {lang_name}.\n"
+            "STRICT ANTI-HALLUCINATION RULES:\n"
+            "- NEVER invent commands, tools (no cleanmgr, DISM, SFC, gpupdate, net use, reboot, swap) unless explicitly present in raw_notes or parsed_fields.\n"
+            "- NEVER invent or alter IDs, phone numbers, INC numbers, device IDs, amounts, or group names.\n"
+            "- Fix all spelling mistakes, typos, and ALL-CAPS text into clean, concise professional prose.\n"
+            "- Keep the exact numbered section structure used in baseline_draft.description.\n"
+            "- Keep short_description under 140 characters.\n"
+            "Return ONLY a valid JSON object with exact keys: "
+            '{"short_description": "...", "description": "...", "work_notes": "...", "close_notes": "..."}.'
+        )
+        user_payload = json.dumps(
+            {
+                "target_language": target_language,
+                "mode": mode,
+                "raw_notes": raw_notes,
+                "parsed_fields": parsed_fields,
+                "baseline_draft": baseline_draft,
+            },
+            ensure_ascii=False,
+        )
+
+        payload = {
+            "model": self._model,
+            "format": "json",
+            "stream": False,
+            "options": {"temperature": 0.1},
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_payload},
+            ],
+        }
+
+        try:
+            timeout = httpx.Timeout(connect=0.5, read=min(self._timeout, 10.0), write=2.0, pool=1.0)
+            async with httpx.AsyncClient(
+                timeout=timeout,
+                trust_env=False,
+                transport=self._transport,
+            ) as client:
+                response = await asyncio.wait_for(
+                    client.post(f"{self._base_url}/api/chat", json=payload),
+                    timeout=min(self._timeout, 10.0),
+                )
+                response.raise_for_status()
+                body = response.json()
+        except Exception as exc:
+            logger.debug("Ollama ServiceNow refiner unavailable (%s); using deterministic draft.", exc)
+            return None
+
+        raw_content = str(body.get("message", {}).get("content", "")).strip()
+        if not raw_content:
+            return None
+        try:
+            parsed = json.loads(raw_content)
+        except json.JSONDecodeError:
+            return None
+        if not isinstance(parsed, dict):
+            return None
+
+        short_desc = str(parsed.get("short_description", "")).strip()
+        desc = str(parsed.get("description", "")).strip()
+        work_notes = str(parsed.get("work_notes", "")).strip()
+        close_notes = str(parsed.get("close_notes", "")).strip()
+        if len(short_desc) < 5 or len(desc) < 15:
+            return None
+
+        return {
+            "short_description": short_desc[:160],
+            "description": desc,
+            "work_notes": work_notes,
+            "close_notes": close_notes,
+        }

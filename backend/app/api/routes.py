@@ -105,5 +105,5 @@ async def get_servicenow_extractor_script(request: Request) -> dict[str, str]:
 async def generate_servicenow_draft(
     payload: ServiceNowDraftRequest, request: Request
 ) -> ServiceNowDraftResponse:
-    """Generate structured ServiceNow fields, clickable Polaris URL, and Shadow-DOM g_form script."""
-    return request.app.state.servicenow_service.generate_draft(payload)
+    """Generate sorted, spell-checked ServiceNow fields and direct 1-click Polaris URL."""
+    return await request.app.state.servicenow_service.generate_draft_async(payload)
